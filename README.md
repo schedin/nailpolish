@@ -7,13 +7,13 @@ a brush that lags behind and polish that drips. Clients sneeze, wave their hands
 
 ## Play
 
-Open `index.html` in a browser – no dependencies.
+Open `index.html` in a browser – no dependencies. Works with mouse and with touch on iPhone and iPad, in landscape and portrait.
 
 ## Controls
 
 - **Click a bottle** – dip the brush (the brand affects how messy it gets)
 - **Hold the mouse button** – paint
-- **Space** – breathe calmly for a steadier hand (uses focus)
+- **Space** or the **Calm** button (hold it with a second finger on touch) – steadier hand (uses focus)
 - **1 / 2** – brush / acetone (acetone removes mess *and* polish)
 - **Done!** – hand the client back and get paid (or not)
 

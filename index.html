@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Sticky Fingers – a gloopy nail polish game</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #2b1a2f; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  html, body { margin: 0; height: 100%; background: #2b1a2f; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  body { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
   canvas { display: block; touch-action: none; cursor: none; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
 </style>
 </head>
@@ -19,14 +22,41 @@
 // ============================================================
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
-const W = 1200, H = 750;
+// Two layouts: landscape (desktop, iPad/iPhone sideways) and portrait (phones/tablets held upright).
+const LAYOUTS = {
+  land: {
+    name: 'land', W: 1200, H: 750, hand: { x: 30, y: 18 }, towel: [30, 150, 730, 640],
+    shelf: { box: [785, 120, 395, 520], cols: 3, bx0: 845, by0: 215, dx: 112, dy: 118, rows: 4, label: [982, 150] },
+    bubble: [130, 14, 640, 112], face: [62, 70, 52],
+    stats: [785, 14, 395, 96], calm: [930, 56, 230, 42], load: [800, 660],
+    buttons: { y: 692, h: 46, brush: [785, 125], acetone: [918, 125], done: [1051, 129] },
+    toast: [400, 150], sneeze: [400, 210],
+    title: { c: [405, 370], s: 1 }, intro: { c: [460, 335], to: [460, 335], s: 1 }, dayEnd: { c: [600, 375], to: [600, 375], s: 1 },
+  },
+  port: {
+    name: 'port', W: 750, H: 1334, hand: { x: 15, y: 150 }, towel: [10, 190, 730, 700],
+    shelf: { box: [10, 900, 730, 300], cols: 6, bx0: 72, by0: 985, dx: 121, dy: 140, rows: 2, label: [375, 922] },
+    bubble: [126, 10, 614, 112], face: [62, 66, 50],
+    stats: [10, 130, 730, 52], calm: null, load: [20, 1222],
+    buttons: { y: 1252, h: 66, brush: [10, 175], acetone: [195, 175], calm: [380, 175], done: [565, 175] },
+    toast: [375, 210], sneeze: [375, 270],
+    title: { c: [405, 370], to: [375, 560], s: 1.1 }, intro: { c: [460, 335], to: [375, 560], s: 1.12 }, dayEnd: { c: [600, 375], to: [375, 600], s: 0.96 },
+  },
+};
+let L = LAYOUTS.land, W = L.W, H = L.H;
 
+function chooseLayout() {
+  const iw = innerWidth, ih = innerHeight;
+  const sl = Math.min(iw / 1200, ih / 750), sp = Math.min(iw / 750, ih / 1334);
+  return sp > sl * 1.05 ? LAYOUTS.port : LAYOUTS.land;
+}
 function fit() {
-  const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  const nl = chooseLayout();
+  if (nl !== L) applyLayout(nl);
+  const s = Math.min(innerWidth / W, innerHeight / H) * 0.99;
   cv.style.width = (W * s) + 'px';
   cv.style.height = (H * s) + 'px';
 }
-addEventListener('resize', fit); fit();
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -63,23 +93,23 @@ const FINGER_NAMES = ['Thumb', 'Index finger', 'Middle finger', 'Ring finger', '
 
 // nails: [thumb, index, middle, ring, pinky]   null = must NOT be painted
 const SCRIPTED = [
-  { name: 'Betty, 74', skin: '#f2c9a8', hair: '#d9d9e3', hairStyle: 'knut', glasses: true,
+  { name: 'Betty, 74', sleeve: '#c97fb0', skin: '#f2c9a8', hair: '#d9d9e3', hairStyle: 'knut', glasses: true,
     text: 'Red on all of them, dear. Gloopolin – just like in the seventies! And hurry up, bingo starts at three.',
     nails: ['rod','rod','rod','rod','rod'], brand: 'kletolin', restless: 0.7, events: { vift: 3, klia: 1 },
     chatter: ['In my day we used a brush from the hardware store.', 'Did you hear Gertrude got a new hip?', 'A little mess never hurt anyone, said no one ever.'] },
-  { name: 'Kevin, 19', skin: '#d9a47e', hair: '#2a1d14', hairStyle: 'spik',
+  { name: 'Kevin, 19', sleeve: '#2a2a33', skin: '#d9a47e', hair: '#2a1d14', hairStyle: 'spik',
     text: 'Black on everything. But the ring finger in gold. It is a thing, you know. Brand? Whatever.',
     nails: ['svart','svart','svart','guld','svart'], brand: null, restless: 1.0, events: { vift: 2, klia: 2 },
     chatter: ['Bro, this is gonna be so fresh.', 'My mate Tyler did this himself with a marker.', 'Bro, are you shaking?'] },
-  { name: 'Doris, 52', skin: '#f6d6bf', hair: '#b5452e', hairStyle: 'lang',
+  { name: 'Doris, 52', sleeve: '#3f9e7a', skin: '#f6d6bf', hair: '#b5452e', hairStyle: 'lang',
     text: 'Pink! Only Glamora Luxe, I get a rash from everything else. A… a… no, it passed.',
     nails: ['rosa','rosa','rosa','rosa','rosa'], brand: 'glamora', restless: 1.3, events: { nys: 5, vift: 1 },
     chatter: ['Is there pollen in here?', 'I think I am allergic to acetone too.', '*sniff*'] },
-  { name: 'Hockey Hank, 46', skin: '#e8b593', hair: '#6b4a2b', hairStyle: 'keps',
+  { name: 'Hockey Hank, 46', sleeve: '#1f4fa0', skin: '#e8b593', hair: '#6b4a2b', hairStyle: 'keps',
     text: 'Blue. All the way. But do NOT touch the thumb – the thumb is sacred, it won the championship.',
     nails: [null,'bla','bla','bla','bla'], brand: null, restless: 1.4, events: { vift: 4, nys: 1, klia: 1 },
     chatter: ['Did you see the game last night?! THE REF!', 'This will survive a body check, right?', 'THE THUMB. Just so you know.'] },
-  { name: 'Influencer Isla, 23', skin: '#c88e66', hair: '#f0d36a', hairStyle: 'lang',
+  { name: 'Influencer Isla, 23', sleeve: '#f7a8d0', skin: '#c88e66', hair: '#f0d36a', hairStyle: 'lang',
     text: 'Hi everyone and welcome back to my channel! Pink and purple alternating, thumb pink. Glamora, they sponsor me!',
     nails: ['rosa','lila','rosa','lila','rosa'], brand: 'glamora', restless: 1.6, events: { selfie: 3, vift: 2 },
     chatter: ['Do not forget to like and subscribe!', 'Can you smile for the camera?', 'This is SO aesthetic.'] },
@@ -93,6 +123,7 @@ const RANDOM_LINES = [
   'Make it nice, I am showing it off at the checkout at work.',
   'I have been biting my nails all morning, hope that is okay.',
 ];
+const SLEEVES = ['#5b7fd1', '#d14f6a', '#3f9e7a', '#e8a33c', '#8456c4', '#444b5a', '#f2f2f2'];
 const HAIRS = ['knut', 'spik', 'lang', 'keps', 'kort'];
 const SKINS = ['#f2c9a8', '#d9a47e', '#f6d6bf', '#e8b593', '#c88e66', '#8d5a3b', '#a86f4c'];
 const HAIRCOLORS = ['#2a1d14', '#d9d9e3', '#b5452e', '#f0d36a', '#6b4a2b', '#111', '#7b3fa0'];
@@ -119,89 +150,181 @@ function randomCustomer(day) {
 }
 
 // ---------------- Hand geometry (local coords, 720x720) ----------------
+// The client sits opposite you: the arm comes from the top, fingers point toward you,
+// so you see the back of their right hand (pinky on your left, thumb on your right).
 const HW = 720, HH = 720;
-const HAND_BASE = { x: 30, y: 70 };
-const FINGERS = [ // thumb, index, middle, ring, pinky
-  { x: 205, y: 545, a: -0.95, len: 175, w: 74 },
-  { x: 268, y: 440, a: -0.20, len: 205, w: 64 },
-  { x: 345, y: 428, a: -0.04, len: 232, w: 68 },
-  { x: 420, y: 440, a: 0.10, len: 212, w: 64 },
-  { x: 485, y: 470, a: 0.27, len: 165, w: 54 },
+const HAND_BASE = { x: L.hand.x, y: L.hand.y };
+const HAND_SCALE = 1.1;
+const FINGERS = [ // thumb, index, middle, ring, pinky   (+y in finger space = toward the fingertip)
+  { x: 476, y: 296, a: -0.92, len: 150, w: 70 },
+  { x: 440, y: 392, a: -0.10, len: 186, w: 58 },
+  { x: 380, y: 402, a:  0.00, len: 206, w: 61 },
+  { x: 321, y: 396, a:  0.09, len: 189, w: 57 },
+  { x: 267, y: 378, a:  0.22, len: 148, w: 49 },
 ];
+const SLEEVE_ID = 5;
 let handCv = mk(HW, HH), maskCv = mk(HW, HH), glossCv = mk(HW, HH), paintCv = mk(HW, HH), compCv = mk(HW, HH);
 let skinData = null, maskData = null, nailArea = [0,0,0,0,0], skinArea = 1;
 const tableCv = mk(W, H);
+function applyLayout(nl) {
+  const old = { x: HAND_BASE.x, y: HAND_BASE.y };
+  const tmp = mk(tableCv.width, tableCv.height); tmp.getContext('2d').drawImage(tableCv, 0, 0);
+  L = nl; W = L.W; H = L.H; cv.width = W; cv.height = H;
+  HAND_BASE.x = L.hand.x; HAND_BASE.y = L.hand.y;
+  tableCv.width = W; tableCv.height = H;
+  tableCv.getContext('2d').drawImage(tmp, HAND_BASE.x - old.x, HAND_BASE.y - old.y);
+  if (typeof layoutBottles === 'function') layoutBottles();
+  brush.x = mouse.x = W / 2; brush.y = mouse.y = H / 2;
+}
 
 function rr(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
-function nailRect(f) { const nw = f.w * 0.68, nh = f.w * 0.86; return { x: -nw / 2, y: -f.len + f.w * 0.11, w: nw, h: nh, r: nw * 0.46 }; }
+function fingerPath(c, f) {
+  const w = f.w, tw = w * 0.84, len = f.len;
+  c.moveTo(-w / 2, -45);
+  c.bezierCurveTo(-w / 2, len * 0.4, -tw / 2, len * 0.7, -tw / 2, len - tw / 2);
+  c.arc(0, len - tw / 2, tw / 2, Math.PI, 0, true);
+  c.bezierCurveTo(tw / 2, len * 0.7, w / 2, len * 0.4, w / 2, -45);
+  c.closePath();
+}
+function palmPath(c) {
+  c.moveTo(302, -30); c.lineTo(292, 150);
+  c.bezierCurveTo(255, 200, 236, 300, 246, 385);
+  c.lineTo(472, 402);
+  c.bezierCurveTo(500, 360, 506, 300, 488, 250);
+  c.bezierCurveTo(470, 205, 446, 172, 440, 150);
+  c.lineTo(430, -30); c.closePath();
+}
+function nailGeom(f) {
+  const nw = f.w * 0.7, nh = f.w * 1.02, yb = f.len - f.w * 0.06;
+  return { nw, nh, yb, y0: yb - nh };
+}
+function nailPath(c, f) {
+  const { nw, yb, y0 } = nailGeom(f);
+  c.beginPath();
+  c.moveTo(-nw / 2, y0 + nw * 0.28);
+  c.quadraticCurveTo(0, y0 - nw * 0.16, nw / 2, y0 + nw * 0.28);
+  c.lineTo(nw / 2, yb - nw * 0.42);
+  c.bezierCurveTo(nw / 2, yb - nw * 0.04, nw * 0.3, yb, 0, yb);
+  c.bezierCurveTo(-nw * 0.3, yb, -nw / 2, yb - nw * 0.04, -nw / 2, yb - nw * 0.42);
+  c.closePath();
+}
+function sleevePath(c) {
+  c.beginPath();
+  c.moveTo(262, -40); c.lineTo(470, -40); c.lineTo(468, 92);
+  c.quadraticCurveTo(366, 122, 266, 92); c.closePath();
+}
 
-function buildHand(skin) {
-  const outline = shade(skin, -0.35);
+function buildHand(skin, sleeveCol) {
+  const outline = shade(skin, -0.38);
   const c = handCv.getContext('2d');
-  c.clearRect(0, 0, HW, HH);
-  const shapes = (cc) => {
-    // palm
-    rr(cc, 190, 400, 340, 400, 120); cc.fill(); cc.stroke && 0;
-    for (const f of FINGERS) {
-      cc.save(); cc.translate(f.x, f.y); cc.rotate(f.a);
-      rr(cc, -f.w / 2, -f.len, f.w, f.len + 60, f.w / 2); cc.fill();
-      cc.restore();
-    }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, HW, HH);
+  c.setTransform(HAND_SCALE, 0, 0, HAND_SCALE, -366 * (HAND_SCALE - 1), 0);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  const silhouette = (cc) => {
+    cc.beginPath(); palmPath(cc); cc.fill();
+    for (const f of FINGERS) { cc.save(); cc.translate(f.x, f.y); cc.rotate(f.a); cc.beginPath(); fingerPath(cc, f); cc.fill(); cc.restore(); }
   };
-  // outline pass
-  c.save(); c.fillStyle = outline;
-  c.save(); c.translate(0, 0);
-  for (const [dx, dy] of [[-4,0],[4,0],[0,-4],[0,4],[-3,-3],[3,3],[3,-3],[-3,3]]) { c.save(); c.translate(dx, dy); shapes(c); c.restore(); }
-  c.restore(); c.restore();
-  c.fillStyle = skin; shapes(c);
-  // knuckle lines & shading
-  c.strokeStyle = shade(skin, -0.18); c.lineWidth = 3; c.lineCap = 'round';
+  // outline pass (a slightly bigger dark silhouette behind)
+  c.fillStyle = outline;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; c.save(); c.translate(Math.cos(a) * 3.5, Math.sin(a) * 3.5); silhouette(c); c.restore(); }
+  // fingers first (each with its own outline so they read as separate fingers), then palm on top
   for (const f of FINGERS) {
     c.save(); c.translate(f.x, f.y); c.rotate(f.a);
-    for (const k of [0.38, 0.62]) {
-      const yy = -f.len * k;
-      c.beginPath(); c.moveTo(-f.w * 0.22, yy); c.quadraticCurveTo(0, yy - 6, f.w * 0.22, yy); c.stroke();
+    c.beginPath(); fingerPath(c, f);
+    c.fillStyle = skin; c.fill();
+    c.strokeStyle = outline; c.lineWidth = 3; c.stroke();
+    // volume: darker sides, lighter middle
+    c.save(); c.clip();
+    const g = c.createLinearGradient(-f.w / 2, 0, f.w / 2, 0);
+    g.addColorStop(0, 'rgba(90,40,20,0.20)'); g.addColorStop(0.35, 'rgba(255,255,255,0.10)');
+    g.addColorStop(0.6, 'rgba(255,255,255,0.04)'); g.addColorStop(1, 'rgba(90,40,20,0.26)');
+    c.fillStyle = g; c.fillRect(-f.w, -50, f.w * 2, f.len + 60);
+    c.restore();
+    c.restore();
+  }
+  c.beginPath(); palmPath(c); c.fillStyle = skin; c.fill();
+  c.save(); c.clip();
+  const pg = c.createRadialGradient(372, 290, 20, 372, 290, 200);
+  pg.addColorStop(0, 'rgba(255,255,255,0.13)'); pg.addColorStop(1, 'rgba(90,40,20,0.16)');
+  c.fillStyle = pg; c.fillRect(200, -40, 330, 460);
+  c.restore();
+  // palm edge outline only on the outer sides (not across finger bases)
+  c.strokeStyle = outline; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(302, -30); c.lineTo(292, 150); c.bezierCurveTo(255, 200, 236, 300, 246, 385); c.stroke();
+  c.beginPath(); c.moveTo(430, -30); c.lineTo(440, 150); c.bezierCurveTo(446, 172, 470, 205, 488, 250); c.bezierCurveTo(492, 262, 494, 272, 494, 280); c.stroke();
+  // knuckle bumps
+  for (const i of [1, 2, 3, 4]) {
+    const f = FINGERS[i];
+    c.save(); c.translate(f.x, f.y - 4); c.rotate(f.a);
+    c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(0, 0, f.w * 0.32, f.w * 0.2, 0, 0, 7); c.fill();
+    c.strokeStyle = shade(skin, -0.2); c.lineWidth = 2;
+    c.beginPath(); c.arc(0, -4, f.w * 0.22, 0.25 * Math.PI, 0.75 * Math.PI); c.stroke();
+    c.restore();
+  }
+  // joint wrinkles
+  c.strokeStyle = shade(skin, -0.22); c.lineWidth = 2;
+  for (const f of FINGERS) {
+    c.save(); c.translate(f.x, f.y); c.rotate(f.a);
+    const joints = f === FINGERS[0] ? [0.48] : [0.42, 0.7];
+    for (const k of joints) {
+      const yy = f.len * k, ww = f.w * 0.2;
+      for (const off of [-3, 2]) { c.beginPath(); c.moveTo(-ww, yy + off); c.quadraticCurveTo(0, yy + off + 4, ww * 0.9, yy + off - 1); c.stroke(); }
     }
     c.restore();
   }
   // nails
   const m = maskCv.getContext('2d'); m.clearRect(0, 0, HW, HH);
-  const g = glossCv.getContext('2d'); g.clearRect(0, 0, HW, HH);
+  const gl = glossCv.getContext('2d'); gl.clearRect(0, 0, HW, HH);
+  for (const cc of [m, gl]) cc.setTransform(HAND_SCALE, 0, 0, HAND_SCALE, -366 * (HAND_SCALE - 1), 0);
   FINGERS.forEach((f, i) => {
-    const n = nailRect(f);
-    for (const [cc, col] of [[c, '#f7d3cb'], [m, `rgb(${(i + 1) * 40},0,0)`]]) {
-      cc.save(); cc.translate(f.x, f.y); cc.rotate(f.a);
-      cc.fillStyle = col; rr(cc, n.x, n.y, n.w, n.h, n.r); cc.fill();
-      if (cc === c) { cc.strokeStyle = shade(skin, -0.25); cc.lineWidth = 2; cc.stroke();
-        cc.fillStyle = 'rgba(255,255,255,.55)'; rr(cc, n.x + 4, n.y + n.h - 12, n.w - 8, 7, 4); cc.fill(); }
-      cc.restore();
-    }
-    g.save(); g.translate(f.x, f.y); g.rotate(f.a);
-    g.fillStyle = 'rgba(255,255,255,0.38)';
-    g.beginPath(); g.ellipse(n.x + n.w * 0.28, n.y + n.h * 0.42, n.w * 0.09, n.h * 0.27, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.6)';
-    g.beginPath(); g.arc(n.x + n.w * 0.3, n.y + n.h * 0.16, 2.5, 0, Math.PI * 2); g.fill();
-    g.restore();
+    const n = nailGeom(f);
+    c.save(); c.translate(f.x, f.y); c.rotate(f.a);
+    nailPath(c, f);
+    const ng = c.createLinearGradient(0, n.y0, 0, n.yb);
+    ng.addColorStop(0, '#f2bdb6'); ng.addColorStop(0.75, '#f7cfc8'); ng.addColorStop(1, '#fff3ec');
+    c.fillStyle = ng; c.fill();
+    c.save(); c.clip(); c.fillStyle = '#fdf3ec'; c.fillRect(-n.nw, n.yb - n.nw * 0.2, n.nw * 2, n.nw); 
+    c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(0, n.y0 + n.nw * 0.22, n.nw * 0.22, n.nw * 0.12, 0, 0, 7); c.fill(); c.restore();
+    c.strokeStyle = shade(skin, -0.3); c.lineWidth = 2; c.stroke();
+    c.restore();
+    m.save(); m.translate(f.x, f.y); m.rotate(f.a); nailPath(m, f); m.fillStyle = `rgb(${(i + 1) * 40},0,0)`; m.fill(); m.restore();
+    gl.save(); gl.translate(f.x, f.y); gl.rotate(f.a);
+    gl.fillStyle = 'rgba(255,255,255,0.4)';
+    gl.beginPath(); gl.ellipse(-n.nw * 0.22, n.y0 + n.nh * 0.5, n.nw * 0.08, n.nh * 0.28, 0, 0, 7); gl.fill();
+    gl.fillStyle = 'rgba(255,255,255,0.7)';
+    gl.beginPath(); gl.arc(-n.nw * 0.18, n.y0 + n.nh * 0.18, 2.4, 0, 7); gl.fill();
+    gl.restore();
   });
+  // sleeve
+  sleevePath(c); c.fillStyle = sleeveCol; c.fill(); c.strokeStyle = shade(sleeveCol, -0.45); c.lineWidth = 4; c.stroke();
+  c.save(); sleevePath(c); c.clip();
+  c.fillStyle = shade(sleeveCol, -0.15); c.fillRect(240, 70, 260, 60);
+  c.strokeStyle = 'rgba(255,255,255,0.25)'; c.lineWidth = 3; c.beginPath(); c.moveTo(250, 70); c.quadraticCurveTo(366, 98, 480, 70); c.stroke();
+  c.strokeStyle = shade(sleeveCol, -0.3); c.lineWidth = 2; for (const x of [320, 410]) { c.beginPath(); c.moveTo(x, -30); c.quadraticCurveTo(x + 8, 20, x - 4, 60); c.stroke(); }
+  c.restore();
+  sleevePath(m); m.fillStyle = `rgb(${(SLEEVE_ID + 1) * 40},0,0)`; m.fill();
+
+  for (const cc of [c, m, gl]) cc.setTransform(1, 0, 0, 1, 0, 0);
   skinData = c.getImageData(0, 0, HW, HH).data;
   maskData = m.getImageData(0, 0, HW, HH).data;
   nailArea = [0,0,0,0,0]; skinArea = 0;
   for (let p = 0; p < HW * HH; p++) {
-    const id = nailIdAtIdx(p);
-    if (id >= 0) nailArea[id]++; else if (skinData[p * 4 + 3] > 200 && p / HW < 750 - HAND_BASE.y) skinArea++;
+    const id = maskId(p);
+    if (id >= 0 && id < 5) nailArea[id]++; else if (skinData[p * 4 + 3] > 200 && p / HW < H - HAND_BASE.y && id !== SLEEVE_ID) skinArea++;
   }
   paintCv.getContext('2d').clearRect(0, 0, HW, HH);
 }
-function nailIdAtIdx(p) { if (maskData[p * 4 + 3] < 200) return -1; return Math.round(maskData[p * 4] / 40) - 1; }
+function maskId(p) { if (maskData[p * 4 + 3] < 200) return -1; return Math.round(maskData[p * 4] / 40) - 1; }
+function nailIdAtIdx(p) { const id = maskId(p); return id < 5 ? id : -1; }
 function localInfo(lx, ly) {
   lx = Math.round(lx); ly = Math.round(ly);
   if (lx < 0 || ly < 0 || lx >= HW || ly >= HH) return { onHand: false, nail: -1 };
   const p = ly * HW + lx;
-  return { onHand: skinData[p * 4 + 3] > 120, nail: nailIdAtIdx(p) };
+  return { onHand: skinData[p * 4 + 3] > 120, nail: nailIdAtIdx(p), sleeve: maskId(p) === SLEEVE_ID };
 }
 function shade(hex, amt) {
   const n = parseInt(hex.slice(1), 16);
@@ -249,15 +372,17 @@ const G = {
   bottles: [], spills: [], drips: [], toasts: [], splatDots: [],
   speech: '', speechT: 0, mood: 0.7, liveMess: 0, reactCd: 0, warned: {},
   tool: 'brush', focus: 1, steady: false,
-  result: null, buttons: [],
+  result: null, buttons: [], holds: [], touch: false, lastBottle: null,
 };
 const brush = { x: 600, y: 400, vx: 0, vy: 0, px: 600, py: 400, color: null, brand: null, load: 0, speed: 0, tipped: false };
-const mouse = { x: 600, y: 400, down: false, painting: false };
+const mouse = { x: 600, y: 400, tx: 600, ty: 400, down: false, painting: false, pid: null };
+const steadyPointers = new Set();
 
 function startDay() { G.custIdx = 0; G.dayMoney = 0; G.results = []; nextCustomer(); }
 function nextCustomer() {
   G.cust = (G.day === 1) ? SCRIPTED[G.custIdx] : randomCustomer(G.day);
-  buildHand(G.cust.skin);
+  buildHand(G.cust.skin, G.cust.sleeve || pick(SLEEVES));
+  G.lastBottle = null;
   tableCv.getContext('2d').clearRect(0, 0, W, H);
   G.hand = { ox: 0, oy: 0, tx: 0, ty: 0, rate: 4 };
   G.event = null; G.spills = []; G.drips = []; G.splatDots = [];
@@ -277,9 +402,13 @@ function setupShelf() {
   const list = shuffle([...combos].slice(0, 12));
   G.bottles = list.map((s, i) => {
     const [b, col] = s.split(':');
-    const cx = 845 + (i % 3) * 112, cy = 215 + Math.floor(i / 3) * 118;
-    return { brand: b, color: col, x: cx, y: cy, w: 52, h: 78, tipped: false, wob: 0 };
+    return { i, brand: b, color: col, x: 0, y: 0, w: 52, h: 78, tipped: false, wob: 0 };
   });
+  layoutBottles();
+}
+function layoutBottles() {
+  const S = L.shelf;
+  for (const b of G.bottles) { b.x = S.bx0 + (b.i % S.cols) * S.dx; b.y = S.by0 + Math.floor(b.i / S.cols) * S.dy; }
 }
 
 // ---------------- Painting ----------------
@@ -322,6 +451,9 @@ function react(info) {
     } else if (want && brush.color !== want && !G.warned['w' + info.nail]) {
       G.warned['w' + info.nail] = 1; G.mood -= 0.15; say(`Uh… ${COLORS[brush.color].name.toLowerCase()}? I asked for ${COLORS[want].name.toLowerCase()}!`);
     }
+  } else if (info.sleeve) {
+    G.liveMess += 1;
+    if (!G.warned.sleeve) { G.warned.sleeve = 1; G.mood -= 0.15; say(pick(['MY SHIRT! This is dry clean only!', 'Not the sleeve! That is silk!', 'Did you just paint my cuff?!'])); }
   } else if (info.onHand) {
     G.liveMess += 1;
     if (G.liveMess % 25 === 0) { G.mood -= 0.08; say(pick(['Hey! That is my SKIN!', 'Ow, that tickles!', 'Are the knuckles getting polish too?', 'Oh dear oh dear…', 'You know the nail is the hard bit, right?'])); }
@@ -334,23 +466,52 @@ function toast(txt, col = '#fff') { G.toasts.push({ txt, col, t: 2 }); }
 
 // ---------------- Input ----------------
 function toCanvas(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
-cv.addEventListener('pointermove', e => { const p = toCanvas(e); mouse.x = p.x; mouse.y = p.y; });
+// On touch, the brush tip sits a little above-left of the finger so you can see what you paint.
+const TOUCH_OFFSET = { x: -28, y: -48 };
+function isSteady() { return (G.steady || steadyPointers.size > 0) && G.focus > 0 && G.state === 'paint'; }
+function setPointer(e, p) {
+  mouse.x = p.x; mouse.y = p.y;
+  const off = e.pointerType === 'touch';
+  mouse.tx = p.x + (off ? TOUCH_OFFSET.x : 0); mouse.ty = p.y + (off ? TOUCH_OFFSET.y : 0);
+}
+const inRect = (p, b) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h;
+cv.addEventListener('pointermove', e => {
+  if (steadyPointers.has(e.pointerId)) return;
+  if (mouse.pid !== null && e.pointerId !== mouse.pid) return;
+  if (e.pointerType === 'touch' && mouse.pid === null) return;
+  setPointer(e, toCanvas(e));
+});
 cv.addEventListener('pointerdown', e => {
-  audio(); cv.setPointerCapture(e.pointerId);
-  const p = toCanvas(e); mouse.x = p.x; mouse.y = p.y; mouse.down = true;
-  // buttons first (use real mouse position)
-  for (const b of G.buttons) if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) { b.fn(); mouse.painting = false; return; }
+  e.preventDefault(); audio();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  G.touch = e.pointerType === 'touch';
+  const p = toCanvas(e);
+  // hold-to-steady zones (lets a second finger steady the hand while painting)
+  for (const z of G.holds) if (inRect(p, z)) { steadyPointers.add(e.pointerId); return; }
+  for (const b of G.buttons) if (inRect(p, b)) { mouse.x = p.x; mouse.y = p.y; b.fn(); mouse.painting = false; return; }
+  if (mouse.pid !== null) return; // already painting with another finger
+  mouse.pid = e.pointerId; mouse.down = true;
+  setPointer(e, p);
+  if (e.pointerType === 'touch') { brush.x = mouse.tx; brush.y = mouse.ty; brush.vx = brush.vy = 0; brush.px = brush.x; brush.py = brush.y; }
   if (G.state !== 'paint') return;
   for (const bt of G.bottles) {
-    if (p.x > bt.x - bt.w / 2 - 6 && p.x < bt.x + bt.w / 2 + 6 && p.y > bt.y - bt.h / 2 - 20 && p.y < bt.y + bt.h / 2 + 6) {
+    if (p.x > bt.x - bt.w / 2 - 8 && p.x < bt.x + bt.w / 2 + 8 && p.y > bt.y - bt.h / 2 - 22 && p.y < bt.y + bt.h / 2 + 8) {
       if (bt.tipped) { bt.tipped = false; bt.wob = 1; sfx.knock(); toast('You stood the bottle back up. Bit sticky now.'); }
-      else { brush.color = bt.color; brush.brand = bt.brand; brush.load = BRANDS[bt.brand].overload; bt.wob = 0.6; sfx.dip(); G.tool = 'brush'; }
+      else { brush.color = bt.color; brush.brand = bt.brand; brush.load = BRANDS[bt.brand].overload; bt.wob = 0.6; sfx.dip(); G.tool = 'brush'; G.lastBottle = bt; }
       mouse.painting = false; return;
     }
   }
   mouse.painting = true;
 });
-addEventListener('pointerup', () => { mouse.down = false; mouse.painting = false; });
+function pointerEnd(e) {
+  steadyPointers.delete(e.pointerId);
+  if (e.pointerId === mouse.pid) { mouse.pid = null; mouse.down = false; mouse.painting = false; }
+}
+addEventListener('pointerup', pointerEnd);
+addEventListener('pointercancel', pointerEnd);
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (e.code === 'Space') { G.steady = true; e.preventDefault(); }
@@ -387,7 +548,7 @@ function updateEvent(dt) {
     if (e.t > 3) end();
   } else if (e.type === 'klia' || e.type === 'selfie') {
     h.rate = 3.5;
-    if (e.t < 2.4) { h.tx = e.type === 'selfie' ? -60 : 20; h.ty = 520; } else { h.tx = 0; h.ty = 0; }
+    if (e.t < 2.4) { h.tx = e.type === 'selfie' ? -60 : 20; h.ty = -620; } else { h.tx = 0; h.ty = 0; }
     if (e.t > 3.4) end();
   }
   function end() { G.event = null; scheduleEvent(); }
@@ -400,10 +561,10 @@ function update(dt) {
   for (const b of G.bottles) b.wob = Math.max(0, b.wob - dt * 2);
   // brush physics (always, so it feels alive on title too)
   const speed = Math.hypot(brush.vx, brush.vy);
-  const steady = G.steady && G.focus > 0 && G.state === 'paint';
+  const steady = isSteady();
   const stiff = steady ? 0.24 : 0.13, damp = steady ? 0.62 : 0.78;
-  brush.vx = brush.vx * damp + (mouse.x - brush.x) * stiff;
-  brush.vy = brush.vy * damp + (mouse.y - brush.y) * stiff;
+  brush.vx = brush.vx * damp + (mouse.tx - brush.x) * stiff;
+  brush.vy = brush.vy * damp + (mouse.ty - brush.y) * stiff;
   brush.px = brush.x; brush.py = brush.y;
   const amp = (steady ? 0.6 : 2.6 + G.day * 0.6) + speed * (steady ? 0.02 : 0.09);
   const tt = G.t;
@@ -485,7 +646,7 @@ function evaluate() {
   const pd = paintCv.getContext('2d').getImageData(0, 0, HW, HH).data;
   const per = [0,1,2,3,4].map(() => ({}));
   let skinMess = 0;
-  const maxRow = 750 - HAND_BASE.y;
+  const maxRow = H - HAND_BASE.y;
   for (let y = 0; y < Math.min(HH, maxRow); y++) for (let x = 0; x < HW; x++) {
     const p = y * HW + x;
     if (pd[p * 4 + 3] < 120) continue;
@@ -558,16 +719,19 @@ function wrap(t, x, y, maxW, size, col, lh = 1.25, align = 'left') {
   if (line) text(line, x, yy, size, col, align);
   return yy;
 }
-function button(label, x, y, w, h, fn, col = '#ff5fb0', active = false) {
-  const hover = mouse.x > x && mouse.x < x + w && mouse.y > y && mouse.y < y + h;
+function button(label, x, y, w, h, fn, col = '#ff5fb0', active = false, size = 22) {
+  const m = ctx.getTransform();
+  const R = { x: m.a * x + m.e, y: m.d * y + m.f, w: w * m.a, h: h * m.d };
+  const hover = !G.touch && inRect(mouse, R);
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(ctx, x + 3, y + 5, w, h, 14); ctx.fill();
   ctx.fillStyle = active ? '#fff' : (hover ? shade(col, 0.2) : col); rr(ctx, x, y, w, h, 14); ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a2f'; ctx.stroke();
-  text(label, x + w / 2, y + h / 2 + 1, 22, active ? col : '#fff', 'center');
+  text(label, x + w / 2, y + h / 2 + 1, size, active ? col : '#fff', 'center');
   ctx.restore();
-  G.buttons.push({ x, y, w, h, fn });
+  G.buttons.push({ ...R, fn });
 }
+function holdZone(x, y, w, h) { G.holds.push({ x, y, w, h }); }
 function drawBottle(x, y, colKey, brandKey, scale = 1, tipped = false, dir = 1, wob = 0, sel = false) {
   const B = BRANDS[brandKey], C = COLORS[colKey];
   ctx.save(); ctx.translate(x, y + 39 * scale);
@@ -581,7 +745,7 @@ function drawBottle(x, y, colKey, brandKey, scale = 1, tipped = false, dir = 1, 
   ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(ctx, -18, -6, 7, 36, 4); ctx.fill();
   // label
   ctx.fillStyle = B.label; rr(ctx, -22, 10, 44, 16, 4); ctx.fill();
-  ctx.font = 'bold 9px "Trebuchet MS", sans-serif'; ctx.fillStyle = B.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${B.short.length > 7 ? 7 : 9}px "Trebuchet MS", sans-serif`; ctx.fillStyle = B.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(B.short, 0, 18.5);
   // neck + cap
   ctx.fillStyle = '#2b1a2f'; rr(ctx, -11, -40, 22, 31, 5); ctx.fill();
@@ -661,11 +825,13 @@ function drawBrushCursor() {
     ctx.fillStyle = COLORS[brush.color].hex;
     ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.quadraticCurveTo(x - 5, y + dl, x, y + dl + 5); ctx.quadraticCurveTo(x + 5, y + dl, x + 3, y); ctx.fill();
   }
-  if (G.steady && G.focus > 0 && G.state === 'paint') { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (isSteady()) { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
+const SCREEN_ORDER = [4, 3, 2, 1, 0]; // pinky ... thumb, as seen across the table
 function drawNailPlan(x, y, nails, size = 22) {
-  nails.forEach((k, i) => {
-    const xx = x + i * (size + 8);
+  SCREEN_ORDER.forEach((i, j) => {
+    const k = nails[i];
+    const xx = x + j * (size + 8);
     ctx.fillStyle = k ? COLORS[k].hex : '#f7d3cb'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 2.5;
     rr(ctx, xx, y, size, size * 1.25, size * 0.45); ctx.fill(); ctx.stroke();
     if (!k) { ctx.strokeStyle = '#d81b2c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xx + 3, y + 3); ctx.lineTo(xx + size - 3, y + size * 1.25 - 3); ctx.moveTo(xx + size - 3, y + 3); ctx.lineTo(xx + 3, y + size * 1.25 - 3); ctx.stroke(); }
@@ -677,13 +843,15 @@ function drawBackground() {
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ffd9e8'); g.addColorStop(1, '#f7b6d2');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // towel on table
-  ctx.fillStyle = '#fff6fb'; rr(ctx, 40, 230, 720, 560, 30); ctx.fill();
-  ctx.strokeStyle = '#f39cc4'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]); rr(ctx, 56, 246, 688, 540, 24); ctx.stroke(); ctx.setLineDash([]);
+  const [tx, ty, tw, th] = L.towel;
+  ctx.fillStyle = '#fff6fb'; rr(ctx, tx, ty, tw, th, 30); ctx.fill();
+  ctx.strokeStyle = '#f39cc4'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]); rr(ctx, tx + 16, ty + 16, tw - 32, th - 32, 24); ctx.stroke(); ctx.setLineDash([]);
   // shelf
-  ctx.fillStyle = '#7b4a6b'; rr(ctx, 785, 120, 395, 520, 20); ctx.fill();
-  ctx.fillStyle = '#9a6086'; rr(ctx, 795, 130, 375, 500, 16); ctx.fill();
-  for (let i = 0; i < 4; i++) { ctx.fillStyle = '#5e3552'; ctx.fillRect(800, 256 + i * 118, 365, 8); }
-  text('POLISH SHELF', 982, 150, 18, '#ffe3f1', 'center');
+  const S = L.shelf, [sx, sy, sw, sh] = S.box;
+  ctx.fillStyle = '#7b4a6b'; rr(ctx, sx, sy, sw, sh, 20); ctx.fill();
+  ctx.fillStyle = '#9a6086'; rr(ctx, sx + 10, sy + 10, sw - 20, sh - 20, 16); ctx.fill();
+  for (let i = 0; i < S.rows; i++) { ctx.fillStyle = '#5e3552'; ctx.fillRect(sx + 15, S.by0 + 41 + i * S.dy, sw - 30, 8); }
+  text('POLISH SHELF', S.label[0], S.label[1], 18, '#ffe3f1', 'center');
 }
 function drawHand() {
   const hx = HAND_BASE.x + G.hand.ox, hy = HAND_BASE.y + G.hand.oy;
@@ -696,62 +864,87 @@ function drawHand() {
   ctx.drawImage(compCv, hx, hy);
   ctx.drawImage(glossCv, hx, hy);
 }
+function bottleTip(b) {
+  ctx.fillStyle = 'rgba(43,26,47,.92)'; const tx = clamp(b.x, 90, W - 90);
+  rr(ctx, tx - 85, b.y - 84, 170, 38, 8); ctx.fill();
+  text(`${BRANDS[b.brand].name} – ${COLORS[b.color].name}`, tx, b.y - 72, 13, '#fff', 'center');
+  text(b.tipped ? 'Tap to stand it up' : BRANDS[b.brand].desc, tx, b.y - 57, 10, '#ffc2e0', 'center', 'normal');
+}
 function drawShelf() {
+  let tip = null;
   for (const b of G.bottles) {
-    const hover = G.state === 'paint' && Math.abs(mouse.x - b.x) < 32 && Math.abs(mouse.y - b.y) < 48;
     drawBottle(b.x, b.y, b.color, b.brand, 1, b.tipped, b.dir, b.wob, brush.color === b.color && brush.brand === b.brand);
-    if (hover) {
-      ctx.fillStyle = 'rgba(43,26,47,.9)'; rr(ctx, b.x - 80, b.y - 82, 160, 36, 8); ctx.fill();
-      text(`${BRANDS[b.brand].name} – ${COLORS[b.color].name}`, b.x, b.y - 71, 13, '#fff', 'center');
-      text(b.tipped ? 'Click to stand it up' : BRANDS[b.brand].desc, b.x, b.y - 56, 10, '#ffc2e0', 'center', 'normal');
-    }
+    const hover = G.state === 'paint' && (G.touch ? (G.lastBottle === b && b.wob > 0) : (Math.abs(mouse.x - b.x) < 32 && Math.abs(mouse.y - b.y) < 48));
+    if (hover) tip = b;
   }
+  if (tip) bottleTip(tip);
 }
 function drawHUD() {
-  // top bubble with face
   const c = G.cust;
   const sneezing = G.event && G.event.type === 'nys' && G.event.t < 2;
+  const [bx, by, bw, bh] = L.bubble;
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 3;
-  rr(ctx, 130, 14, 640, 112, 18); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(132, 60); ctx.lineTo(112, 72); ctx.lineTo(132, 80); ctx.fillStyle = '#fff'; ctx.fill();
-  drawFace(62, 70, 52, c, G.mood, G.speechT > 0, sneezing);
-  text(c.name, 148, 34, 17, '#b0216e');
-  if (G.speechT > 0) wrap('”' + G.speech + '”', 148, 62, 600, 19, '#2b1a2f');
+  rr(ctx, bx, by, bw, bh, 18); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx + 2, by + 46); ctx.lineTo(bx - 18, by + 58); ctx.lineTo(bx + 2, by + 66); ctx.fillStyle = '#fff'; ctx.fill();
+  drawFace(L.face[0], L.face[1], L.face[2], c, G.mood, G.speechT > 0, sneezing);
+  const x0 = bx + 18;
+  text(c.name, x0, by + 20, 17, '#b0216e');
+  if (G.speechT > 0) wrap('”' + G.speech + '”', x0, by + 48, bw - 36, 19, '#2b1a2f');
   else {
-    text('Wants:', 148, 64, 15, '#555');
-    drawNailPlan(240, 50, c.nails, 20);
-    text('T  I  M  R  P', 240, 98, 12, '#999', 'left', 'normal');
-    text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', 410, 64, 17, '#2b1a2f');
-    text('(hover over bottles for info)', 410, 90, 12, '#888', 'left', 'normal');
+    text('Wants:', x0, by + 50, 15, '#555');
+    drawNailPlan(x0 + 92, by + 36, c.nails, 20);
+    text('P  R  M  I  T', x0 + 92, by + 84, 12, '#999', 'left', 'normal');
+    text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', x0 + 262, by + 50, 17, '#2b1a2f');
+    text(G.touch ? '(tap a bottle to dip the brush)' : '(hover over bottles for info)', x0 + 262, by + 76, 12, '#888', 'left', 'normal');
   }
-  // right HUD
-  ctx.fillStyle = 'rgba(43,26,47,.85)'; rr(ctx, 785, 14, 395, 96, 16); ctx.fill();
-  text(`Day ${G.day} · Client ${G.custIdx + 1}/5`, 805, 38, 17, '#ffc2e0');
-  text(`$${G.money}`, 1160, 38, 24, '#ffe08a', 'right');
+  // stats
+  const [sx, sy, sw, sh] = L.stats;
+  ctx.fillStyle = 'rgba(43,26,47,.85)'; rr(ctx, sx, sy, sw, sh, 16); ctx.fill();
   const tl = Math.ceil(G.timeLeft);
-  text(`⏱ ${tl} s`, 805, 72, 24, tl <= 10 ? '#ff6b6b' : '#fff');
-  // focus meter
-  text('Calm (space bar)', 930, 64, 12, '#ccc', 'left', 'normal');
-  ctx.fillStyle = '#4a3050'; rr(ctx, 930, 76, 230, 14, 7); ctx.fill();
-  ctx.fillStyle = G.focus > 0.2 ? '#7fe0c0' : '#ff8a8a'; rr(ctx, 930, 76, Math.max(14, 230 * G.focus), 14, 7); ctx.fill();
+  if (L.name === 'land') {
+    text(`Day ${G.day} · Client ${G.custIdx + 1}/5`, sx + 20, sy + 24, 17, '#ffc2e0');
+    text(`$${G.money}`, sx + sw - 20, sy + 24, 24, '#ffe08a', 'right');
+    text(`⏱ ${tl} s`, sx + 20, sy + 58, 24, tl <= 10 ? '#ff6b6b' : '#fff');
+    const [cx, cy, cw, ch] = L.calm;
+    holdZone(cx - 6, cy - 6, cw + 12, ch + 12);
+    text(G.touch ? 'Calm – hold here with another finger' : 'Calm – hold SPACE (or here)', cx, cy + 8, 12, isSteady() ? '#7fe0c0' : '#ccc', 'left', 'normal');
+    ctx.fillStyle = '#4a3050'; rr(ctx, cx, cy + 20, cw, 14, 7); ctx.fill();
+    ctx.fillStyle = G.focus > 0.2 ? '#7fe0c0' : '#ff8a8a'; rr(ctx, cx, cy + 20, Math.max(14, cw * G.focus), 14, 7); ctx.fill();
+  } else {
+    text(`Day ${G.day} · ${G.custIdx + 1}/5`, sx + 18, sy + sh / 2, 19, '#ffc2e0');
+    text(`⏱ ${tl} s`, sx + 250, sy + sh / 2, 24, tl <= 10 ? '#ff6b6b' : '#fff');
+    ctx.fillStyle = '#4a3050'; rr(ctx, sx + 370, sy + sh / 2 - 7, 200, 14, 7); ctx.fill();
+    ctx.fillStyle = G.focus > 0.2 ? '#7fe0c0' : '#ff8a8a'; rr(ctx, sx + 370, sy + sh / 2 - 7, Math.max(14, 200 * G.focus), 14, 7); ctx.fill();
+    text(`$${G.money}`, sx + sw - 16, sy + sh / 2, 24, '#ffe08a', 'right');
+  }
   // paint load
+  const [lx, ly] = L.load;
   if (brush.color) {
-    text(`On brush: ${BRANDS[brush.brand].name} ${COLORS[brush.color].name.toLowerCase()}`, 800, 660, 14, '#2b1a2f');
-    ctx.fillStyle = '#e8c4d8'; rr(ctx, 800, 674, 160, 10, 5); ctx.fill();
-    ctx.fillStyle = COLORS[brush.color].hex; rr(ctx, 800, 674, Math.max(10, 160 * Math.min(1, brush.load)), 10, 5); ctx.fill();
-  } else text('Click a bottle to dip the brush', 800, 668, 13, '#2b1a2f');
-  button('🖌 Brush', 785, 692, 125, 46, () => G.tool = 'brush', '#b0216e', G.tool === 'brush');
-  button('🧴 Acetone', 918, 692, 125, 46, () => G.tool = 'aceton', '#3d7fb8', G.tool === 'aceton');
-  button('Done!', 1051, 692, 129, 46, finishCustomer, '#26a35a');
+    text(`On brush: ${BRANDS[brush.brand].name} ${COLORS[brush.color].name.toLowerCase()}`, lx, ly, 14, '#2b1a2f');
+    ctx.fillStyle = '#e8c4d8'; rr(ctx, lx, ly + 12, 160, 10, 5); ctx.fill();
+    ctx.fillStyle = COLORS[brush.color].hex; rr(ctx, lx, ly + 12, Math.max(10, 160 * Math.min(1, brush.load)), 10, 5); ctx.fill();
+  } else text(G.touch ? 'Tap a bottle to dip the brush' : 'Click a bottle to dip the brush', lx, ly + 8, 14, '#2b1a2f');
+  const B = L.buttons;
+  button('🖌 Brush', B.brush[0], B.y, B.brush[1], B.h, () => G.tool = 'brush', '#b0216e', G.tool === 'brush');
+  button('🧴 Acetone', B.acetone[0], B.y, B.acetone[1], B.h, () => G.tool = 'aceton', '#3d7fb8', G.tool === 'aceton');
+  if (B.calm) {
+    const [cx, cw] = B.calm, on = isSteady();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(ctx, cx + 3, B.y + 5, cw, B.h, 14); ctx.fill();
+    ctx.fillStyle = on ? '#7fe0c0' : '#4f9e86'; rr(ctx, cx, B.y, cw, B.h, 14); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a2f'; ctx.stroke();
+    text('🫁 Calm (hold)', cx + cw / 2, B.y + B.h / 2 + 1, 20, on ? '#2b1a2f' : '#fff', 'center');
+    holdZone(cx, B.y, cw, B.h);
+  }
+  button('Done!', B.done[0], B.y, B.done[1], B.h, finishCustomer, '#26a35a');
 }
 function drawToasts() {
   G.toasts.forEach((t, i) => {
     const a = Math.min(1, t.t * 2);
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(43,26,47,.85)'; ctx.font = 'bold 20px "Trebuchet MS"';
-    const w = ctx.measureText(t.txt).width + 40;
-    rr(ctx, 400 - w / 2, 150 + i * 46 - (2 - t.t) * 10, w, 38, 12); ctx.fill();
-    text(t.txt, 400, 169 + i * 46 - (2 - t.t) * 10, 20, t.col, 'center');
+    ctx.fillStyle = 'rgba(43,26,47,.85)'; ctx.font = 'bold 20px "Trebuchet MS", sans-serif';
+    const w = Math.min(W - 20, ctx.measureText(t.txt).width + 40), x = clamp(L.toast[0], w / 2 + 10, W - w / 2 - 10);
+    const y = L.toast[1] + i * 46 - (2 - t.t) * 10;
+    rr(ctx, x - w / 2, y, w, 38, 12); ctx.fill();
+    text(t.txt, x, y + 19, 20, t.col, 'center');
     ctx.globalAlpha = 1;
   });
 }
@@ -759,87 +952,120 @@ function panel(x, y, w, h) {
   ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 6, y + 10, w, h, 26); ctx.fill();
   ctx.fillStyle = '#fff6fb'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 4; rr(ctx, x, y, w, h, 26); ctx.fill(); ctx.stroke();
 }
+// draw a panel designed in landscape coordinates, moved/scaled for the current layout
+function placed(spec, fn) {
+  ctx.save();
+  if (spec.to) { ctx.translate(spec.to[0], spec.to[1]); ctx.scale(spec.s, spec.s); ctx.translate(-spec.c[0], -spec.c[1]); }
+  fn();
+  ctx.restore();
+}
 function drawTitle() {
   drawBackground();
-  // bottles parade
-  BRAND_KEYS.forEach((b, i) => COLOR_KEYS.slice(0, 4).forEach((c, j) => drawBottle(860 + j * 80, 220 + i * 125, COLOR_KEYS[(i * 2 + j) % 7], b, 0.9, false, 1, 0.3 * Math.sin(G.t * 2 + i + j) ** 8)));
-  panel(80, 90, 650, 560);
-  ctx.save(); ctx.translate(405, 175); ctx.rotate(-0.04 + Math.sin(G.t * 2) * 0.02);
-  text('STICKY FINGERS', 0, 0, 64, '#b0216e', 'center'); ctx.restore();
-  text('– a gloopy nail salon –', 405, 232, 22, '#7b4a6b', 'center');
-  const lines = [
-    '💅 Clients come in with very specific demands.',
-    '🖱  Click a bottle to dip your brush.',
-    '🖌  Hold the mouse button to paint the nails.',
-    '🤲 Your hand shakes. The brush lags. It drips.',
-    '🫁 Hold SPACE to breathe calmly (uses focus).',
-    '🧴 Acetone (key 2) removes mess – and polish.',
-    '🤧 Clients sneeze, gesture and take selfies. Be ready!',
-    '🏷  Wrong brand = angry client. Knocked bottles = $$$.',
-  ];
-  lines.forEach((l, i) => text(l, 120, 285 + i * 34, 18, '#2b1a2f', 'left', 'normal'));
-  button('Open the salon!', 255, 570, 300, 60, () => { G.day = 1; G.money = 0; startDay(); }, '#ff5fb0');
+  if (L.name === 'land') {
+    BRAND_KEYS.forEach((b, i) => COLOR_KEYS.slice(0, 4).forEach((c, j) => drawBottle(860 + j * 80, 220 + i * 125, COLOR_KEYS[(i * 2 + j) % 7], b, 0.9, false, 1, 0.3 * Math.sin(G.t * 2 + i + j) ** 8)));
+  } else {
+    COLOR_KEYS.forEach((c, j) => drawBottle(72 + j * 101, 985 + (j % 2) * 140, c, BRAND_KEYS[j % 3], 0.95, false, 1, 0.3 * Math.sin(G.t * 2 + j) ** 8));
+  }
+  placed(L.title, () => {
+    panel(80, 90, 650, 560);
+    ctx.save(); ctx.translate(405, 175); ctx.rotate(-0.04 + Math.sin(G.t * 2) * 0.02);
+    text('STICKY FINGERS', 0, 0, 64, '#b0216e', 'center'); ctx.restore();
+    text('– a gloopy nail salon –', 405, 232, 22, '#7b4a6b', 'center');
+    const lines = [
+      '💅 Clients come in with very specific demands.',
+      '🧪 Tap / click a bottle to dip your brush.',
+      '🖌  Hold down (mouse or finger) to paint the nails.',
+      '🤲 Your hand shakes. The brush lags. It drips.',
+      '🫁 Hold SPACE or the Calm button for a steadier hand.',
+      '🧴 Acetone removes mess – and polish.',
+      '🤧 Clients sneeze, gesture and take selfies. Be ready!',
+      '🏷  Wrong brand = angry client. Knocked bottles = $$$.',
+    ];
+    lines.forEach((l, i) => text(l, 115, 285 + i * 34, 18, '#2b1a2f', 'left', 'normal'));
+    button('Open the salon!', 255, 570, 300, 60, () => { G.day = 1; G.money = 0; startDay(); }, '#ff5fb0');
+  });
 }
 function drawIntro() {
   drawBackground(); drawHand(); drawShelf();
-  panel(150, 100, 620, 470);
   const c = G.cust;
-  drawFace(260, 220, 75, c, 0.5, true, false);
-  text('New client!', 360, 150, 20, '#7b4a6b');
-  text(c.name, 360, 182, 32, '#b0216e');
-  wrap('”' + c.text + '”', 360, 225, 380, 18, '#2b1a2f');
-  text('Wanted per nail:', 190, 352, 18, '#2b1a2f');
-  drawNailPlan(190, 372, c.nails, 34);
-  FINGER_NAMES.forEach((f, i) => text(f.slice(0, 4) + '.', 190 + i * 42 + 17, 427, 11, '#666', 'center', 'normal'));
-  text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', 420, 392, 22, '#2b1a2f');
-  if (c.brand) text(BRANDS[c.brand].desc, 420, 420, 15, '#7b4a6b', 'left', 'normal');
-  button('Get to work!', 330, 480, 260, 56, () => { G.state = 'paint'; G.usedBrands = new Set(); scheduleEvent(); say(c.text.split('.')[0] + '.', 2.5); }, '#ff5fb0');
-}
-function drawResult() {
-  drawBackground(); ctx.drawImage(tableCv, 0, 0); drawHand(); drawShelf();
-  const R = G.result;
-  panel(760, 40, 420, 670);
-  drawFace(850, 120, 55, G.cust, (R.stars - 2.5) / 2.5, true, false);
-  text(G.cust.name, 920, 90, 20, '#b0216e');
-  for (let i = 0; i < 5; i++) text('★', 920 + i * 34, 130, 34, i < R.stars ? '#f2b705' : '#ddd');
-  wrap('”' + R.quote + '”', 790, 200, 360, 17, '#2b1a2f');
-  let y = 290;
-  R.nails.forEach((n, i) => {
-    text(FINGER_NAMES[i], 790, y, 15, '#2b1a2f');
-    const want = n.want ? COLORS[n.want].name : 'no polish';
-    text(`wanted: ${want}`, 910, y, 13, '#666', 'left', 'normal');
-    text(n.ok ? '✔' : '✘', 1150, y, 20, n.ok ? '#26a35a' : '#d81b2c', 'right');
-    text(n.want ? `${Math.round(n.cov * 100)}%` : '', 1115, y, 13, '#666', 'right', 'normal');
-    y += 26;
+  placed(L.intro, () => {
+    panel(150, 100, 620, 470);
+    drawFace(260, 220, 75, c, 0.5, true, false);
+    text('New client!', 360, 150, 20, '#7b4a6b');
+    text(c.name, 360, 182, 32, '#b0216e');
+    wrap('”' + c.text + '”', 360, 225, 380, 18, '#2b1a2f');
+    text('Wanted per nail:', 190, 352, 18, '#2b1a2f');
+    drawNailPlan(190, 372, c.nails, 34);
+    SCREEN_ORDER.forEach((i, j) => text(['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'][i], 190 + j * 42 + 17, 427, 11, '#666', 'center', 'normal'));
+    text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', 420, 392, 22, '#2b1a2f');
+    if (c.brand) text(BRANDS[c.brand].desc, 420, 420, 15, '#7b4a6b', 'left', 'normal');
+    button('Get to work!', 330, 480, 260, 56, () => { G.state = 'paint'; G.usedBrands = new Set(); scheduleEvent(); say(c.text.split('.')[0] + '.', 2.5); }, '#ff5fb0');
   });
-  y += 6;
-  text(`Polish on skin: ${R.skinPct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
-  text(`Mess on table: ${R.tablePct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
-  if (G.cust.brand) { text(R.brandOk ? `Right brand (${BRANDS[G.cust.brand].name}) ✔` : `Wrong brand! Wanted ${BRANDS[G.cust.brand].name}`, 790, y, 14, R.brandOk ? '#26a35a' : '#d81b2c'); y += 22; }
-  y += 8; ctx.fillStyle = '#e8c4d8'; ctx.fillRect(790, y, 360, 2); y += 18;
-  R.lines.forEach(l => { text(l.t, 790, y, 15, '#2b1a2f', 'left', 'normal'); text(`${l.v < 0 ? '−' : '+'}$${Math.abs(l.v)}`, 1150, y, 15, l.v >= 0 ? '#26a35a' : '#d81b2c', 'right'); y += 22; });
-  text('Total', 790, y + 6, 18, '#2b1a2f'); text(`${R.total < 0 ? '−' : ''}$${Math.abs(R.total)}`, 1150, y + 6, 20, R.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
-  button(G.custIdx < 4 ? 'Next client →' : 'Close for the day', 840, 640, 260, 52, () => {
-    if (G.custIdx < 4) { G.custIdx++; nextCustomer(); } else G.state = 'dayEnd';
-  }, '#ff5fb0');
+}
+function resultRows(R, x, y, w, rowH = 26) {
+  R.nails.forEach((n, i) => {
+    text(FINGER_NAMES[i], x, y, 15, '#2b1a2f');
+    const want = n.want ? COLORS[n.want].name : 'no polish';
+    text(`wanted: ${want}`, x + 120, y, 13, '#666', 'left', 'normal');
+    text(n.ok ? '✔' : '✘', x + w, y, 20, n.ok ? '#26a35a' : '#d81b2c', 'right');
+    text(n.want ? `${Math.round(n.cov * 100)}%` : '', x + w - 35, y, 13, '#666', 'right', 'normal');
+    y += rowH;
+  });
+  y += 4;
+  text(`Polish on skin: ${R.skinPct.toFixed(1)} %`, x, y, 14, '#7b4a6b', 'left', 'normal'); y += 21;
+  text(`Mess on table: ${R.tablePct.toFixed(1)} %`, x, y, 14, '#7b4a6b', 'left', 'normal'); y += 21;
+  if (G.cust.brand) { text(R.brandOk ? `Right brand (${BRANDS[G.cust.brand].name}) ✔` : `Wrong brand! Wanted ${BRANDS[G.cust.brand].name}`, x, y, 14, R.brandOk ? '#26a35a' : '#d81b2c'); y += 21; }
+  return y;
+}
+function moneyRows(R, x, y, w) {
+  ctx.fillStyle = '#e8c4d8'; ctx.fillRect(x, y, w, 2); y += 18;
+  R.lines.forEach(l => { text(l.t, x, y, 15, '#2b1a2f', 'left', 'normal'); text(`${l.v < 0 ? '−' : '+'}$${Math.abs(l.v)}`, x + w, y, 15, l.v >= 0 ? '#26a35a' : '#d81b2c', 'right'); y += 22; });
+  text('Total', x, y + 6, 18, '#2b1a2f'); text(`${R.total < 0 ? '−' : ''}$${Math.abs(R.total)}`, x + w, y + 6, 20, R.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+}
+function nextFromResult() { if (G.custIdx < 4) { G.custIdx++; nextCustomer(); } else G.state = 'dayEnd'; }
+function drawResult() {
+  drawBackground(); ctx.drawImage(tableCv, 0, 0); drawHand();
+  const R = G.result, mood = (R.stars - 2.5) / 2.5, nextLbl = G.custIdx < 4 ? 'Next client →' : 'Close for the day';
+  if (L.name === 'land') {
+    drawShelf();
+    panel(760, 40, 420, 670);
+    drawFace(850, 120, 55, G.cust, mood, true, false);
+    text(G.cust.name, 920, 90, 20, '#b0216e');
+    for (let i = 0; i < 5; i++) text('★', 920 + i * 34, 130, 34, i < R.stars ? '#f2b705' : '#ddd');
+    wrap('”' + R.quote + '”', 790, 200, 360, 17, '#2b1a2f');
+    const y = resultRows(R, 790, 290, 360);
+    moneyRows(R, 790, y + 8, 360);
+    button(nextLbl, 840, 640, 260, 52, nextFromResult, '#ff5fb0');
+  } else {
+    panel(12, 880, 726, 440);
+    drawFace(80, 950, 48, G.cust, mood, true, false);
+    text(G.cust.name, 140, 925, 20, '#b0216e');
+    for (let i = 0; i < 5; i++) text('★', 140 + i * 32, 962, 30, i < R.stars ? '#f2b705' : '#ddd');
+    wrap('”' + R.quote + '”', 36, 1030, 310, 17, '#2b1a2f');
+    const y = resultRows(R, 370, 912, 340, 24);
+    moneyRows(R, 370, y + 4, 340);
+    button(nextLbl, 36, 1236, 300, 62, nextFromResult, '#ff5fb0', false, 24);
+  }
 }
 function drawDayEnd() {
   drawBackground();
-  panel(220, 80, 760, 590);
-  text(`Day ${G.day} is over!`, 600, 140, 44, '#b0216e', 'center');
-  G.results.forEach((r, i) => {
-    const y = 210 + i * 46;
-    text(`Client ${i + 1}`, 290, y, 20, '#2b1a2f');
-    for (let s = 0; s < 5; s++) text('★', 420 + s * 30, y, 28, s < r.stars ? '#f2b705' : '#ddd');
-    text(`${r.total < 0 ? '−' : ''}$${Math.abs(r.total)}`, 900, y, 22, r.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+  placed(L.dayEnd, () => {
+    panel(220, 80, 760, 590);
+    text(`Day ${G.day} is over!`, 600, 140, 44, '#b0216e', 'center');
+    G.results.forEach((r, i) => {
+      const y = 210 + i * 46;
+      text(`Client ${i + 1}`, 290, y, 20, '#2b1a2f');
+      for (let s = 0; s < 5; s++) text('★', 420 + s * 30, y, 28, s < r.stars ? '#f2b705' : '#ddd');
+      text(`${r.total < 0 ? '−' : ''}$${Math.abs(r.total)}`, 900, y, 22, r.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+    });
+    const avg = G.results.reduce((a, r) => a + r.stars, 0) / G.results.length;
+    const titles = ['The Goo Monster', 'Paint Bomber', 'Polish Slob', 'Reliable Brush Wielder', 'Nail Artist', 'NAIL SURGEON'];
+    text(`Today: $${G.dayMoney}   ·   Total: $${G.money}`, 600, 470, 22, '#2b1a2f', 'center');
+    text('Your title:', 600, 515, 18, '#7b4a6b', 'center', 'normal');
+    text(titles[Math.round(avg)], 600, 550, 36, '#b0216e', 'center');
+    button('Next day (shakier!) →', 330, 600, 300, 52, () => { G.day++; startDay(); }, '#ff5fb0');
+    button('Start over', 650, 600, 220, 52, () => { G.state = 'title'; }, '#7b4a6b');
   });
-  const avg = G.results.reduce((a, r) => a + r.stars, 0) / G.results.length;
-  const titles = ['The Goo Monster', 'Paint Bomber', 'Polish Slob', 'Reliable Brush Wielder', 'Nail Artist', 'NAIL SURGEON'];
-  text(`Today: $${G.dayMoney}   ·   Total: $${G.money}`, 600, 470, 22, '#2b1a2f', 'center');
-  text('Your title:', 600, 515, 18, '#7b4a6b', 'center', 'normal');
-  text(titles[Math.round(avg)], 600, 550, 36, '#b0216e', 'center');
-  button('Next day (shakier!) →', 330, 600, 300, 52, () => { G.day++; startDay(); }, '#ff5fb0');
-  button('Start over', 650, 600, 220, 52, () => { G.state = 'title'; }, '#7b4a6b');
 }
 function drawPaint() {
   drawBackground();
@@ -848,7 +1074,7 @@ function drawPaint() {
   drawShelf();
   for (const d of G.drips) { const k = 1 - d.t / d.life * 0.4; ctx.fillStyle = COLORS[d.color].hex; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * k, d.r * 1.3 * k, 0, 0, 7); ctx.fill(); }
   drawHUD();
-  if (G.event && G.event.type === 'nys' && G.event.t < 1.6) { text('⚠ Sneeze incoming!', 400, 210, 26, '#d81b2c', 'center'); }
+  if (G.event && G.event.type === 'nys' && G.event.t < 1.6) { text('⚠ Sneeze incoming!', L.sneeze[0], L.sneeze[1], 26, '#d81b2c', 'center'); }
   drawToasts();
 }
 
@@ -857,16 +1083,17 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000); last = now;
   update(dt);
-  G.buttons = [];
+  G.buttons = []; G.holds = [];
   ctx.clearRect(0, 0, W, H);
   if (G.state === 'title') drawTitle();
   else if (G.state === 'intro') drawIntro();
   else if (G.state === 'paint') drawPaint();
   else if (G.state === 'result') drawResult();
   else if (G.state === 'dayEnd') drawDayEnd();
-  drawBrushCursor();
+  if (!G.touch || mouse.pid !== null || G.state === 'paint') drawBrushCursor();
   requestAnimationFrame(frame);
 }
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200)); fit();
 requestAnimationFrame(frame);
 </script>
 </body>

@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kladdsalongen – ett kletigt nagellacksspel</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2b1a2f; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  canvas { display: block; touch-action: none; cursor: none; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<canvas id="c" width="1200" height="750"></canvas>
+<script>
+"use strict";
+// ============================================================
+//  KLADDSALONGEN – lackera naglar med en darrig, kladdig pensel
+// ============================================================
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const W = 1200, H = 750;
+
+function fit() {
+  const s = Math.min(innerWidth / W, innerHeight / H) * 0.98;
+  cv.style.width = (W * s) + 'px';
+  cv.style.height = (H * s) + 'px';
+}
+addEventListener('resize', fit); fit();
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// ---------------- Data ----------------
+const COLORS = {
+  rod:   { name: 'Röd',   hex: '#d81b2c', rgb: [216, 27, 44] },
+  rosa:  { name: 'Rosa',  hex: '#ff5fb0', rgb: [255, 95, 176] },
+  lila:  { name: 'Lila',  hex: '#8a3fc4', rgb: [138, 63, 196] },
+  bla:   { name: 'Blå',   hex: '#1f7ae0', rgb: [31, 122, 224] },
+  gron:  { name: 'Grön',  hex: '#26b85a', rgb: [38, 184, 90] },
+  svart: { name: 'Svart', hex: '#1d1a24', rgb: [29, 26, 36] },
+  guld:  { name: 'Guld',  hex: '#e2ad1c', rgb: [226, 173, 28] },
+};
+const COLOR_KEYS = Object.keys(COLORS);
+
+const BRANDS = {
+  glamora: { name: 'Glamöra Lyx', short: 'GLAMÖRA', label: '#2a2030', text: '#f3d27a',
+             base: 3.5, blob: 6, thirst: 0.75, drip: 0.0025, overload: 1.0,
+             desc: 'Dyrt & följsamt. Droppar knappt.' },
+  kletolin: { name: 'Kletolin', short: 'KLETOLIN', label: '#c8f2c0', text: '#1f6b25',
+             base: 5, blob: 13, thirst: 0.9, drip: 0.015, overload: 1.45,
+             desc: 'Tjockt som sirap. Kladdar överallt.' },
+  bengts:  { name: 'Budget-Bengts', short: 'BENGTS', label: '#e9e9e9', text: '#444',
+             base: 4, blob: 9, thirst: 2.0, drip: 0.012, overload: 1.1,
+             desc: 'Billigt. Tar slut på en sekund.' },
+};
+const BRAND_KEYS = Object.keys(BRANDS);
+
+const FINGER_NAMES = ['Tummen', 'Pekfingret', 'Långfingret', 'Ringfingret', 'Lillfingret'];
+
+// nails: [tumme, pek, lång, ring, lill]   null = får INTE lackas
+const SCRIPTED = [
+  { name: 'Birgitta, 74', skin: '#f2c9a8', hair: '#d9d9e3', hairStyle: 'knut', glasses: true,
+    text: 'Röd på alla, tack. Kletolin – som på sjuttiotalet! Och raska på, bingon börjar klockan tre.',
+    nails: ['rod','rod','rod','rod','rod'], brand: 'kletolin', restless: 0.7, events: { vift: 3, klia: 1 },
+    chatter: ['På min tid lackade vi med pensel från järnhandeln.', 'Har du hört att Gunnel fått ny höft?', 'Lite kladd gör ingenting, sa ingen någonsin.'] },
+  { name: 'Kevin, 19', skin: '#d9a47e', hair: '#2a1d14', hairStyle: 'spik',
+    text: 'Svart på allt. Men ringfingret i guld. Det är en grej, du vet. Märket skiter jag i.',
+    nails: ['svart','svart','svart','guld','svart'], brand: null, restless: 1.0, events: { vift: 2, klia: 2 },
+    chatter: ['Asså, det här blir så fräscht.', 'Min polare Elias gjorde det här själv med tusch.', 'Bror, darrar du?'] },
+  { name: 'Doris, 52', skin: '#f6d6bf', hair: '#b5452e', hairStyle: 'lang',
+    text: 'Rosa! Bara Glamöra Lyx, jag får utslag av allt annat. A… a… nej, det gick över.',
+    nails: ['rosa','rosa','rosa','rosa','rosa'], brand: 'glamora', restless: 1.3, events: { nys: 5, vift: 1 },
+    chatter: ['Är det pollen här inne?', 'Jag tror jag är allergisk mot aceton också.', 'Snörvel.'] },
+  { name: 'Hockey-Hasse, 46', skin: '#e8b593', hair: '#6b4a2b', hairStyle: 'keps',
+    text: 'Blått. Hela vägen. Men rör INTE tummen – tummen är helig, den har vunnit SM.',
+    nails: [null,'bla','bla','bla','bla'], brand: null, restless: 1.4, events: { vift: 4, nys: 1, klia: 1 },
+    chatter: ['Såg du matchen igår?! DOMAREN!', 'Det här håller väl i en tackling?', 'TUMMEN. Bara så du vet.'] },
+  { name: 'Influencer-Ida, 23', skin: '#c88e66', hair: '#f0d36a', hairStyle: 'lang',
+    text: 'Hej allihopa och välkomna till min kanal! Rosa och lila varannan, tummen rosa. Glamöra, de sponsrar mig!',
+    nails: ['rosa','lila','rosa','lila','rosa'], brand: 'glamora', restless: 1.6, events: { selfie: 3, vift: 2 },
+    chatter: ['Glöm inte att gilla och prenumerera!', 'Kan du le mot kameran?', 'Det här är SÅ estetiskt.'] },
+];
+
+const RANDOM_NAMES = ['Göran', 'Svea', 'Ronja', 'Lennart', 'Majken', 'Dragan', 'Tova', 'Bosse', 'Agnetha', 'Nils-Erik', 'Fatima', 'Lill-Babs-fanet Ulla', 'Sixten', 'Klas-Göran'];
+const RANDOM_LINES = [
+  'Jag vill ha det som på bilden. Nej, jag har ingen bild.',
+  'Min fru sa att jag skulle prova. Jag är ångerfull redan.',
+  'Det är till ett bröllop. Mitt eget. Om en timme.',
+  'Gör det fint, jag ska visa upp det på jobbet i kassan.',
+  'Jag har bitit på naglarna hela morgonen, hoppas det är okej.',
+];
+const HAIRS = ['knut', 'spik', 'lang', 'keps', 'kort'];
+const SKINS = ['#f2c9a8', '#d9a47e', '#f6d6bf', '#e8b593', '#c88e66', '#8d5a3b', '#a86f4c'];
+const HAIRCOLORS = ['#2a1d14', '#d9d9e3', '#b5452e', '#f0d36a', '#6b4a2b', '#111', '#7b3fa0'];
+
+function randomCustomer(day) {
+  const style = pick(['alla', 'alla', 'accent', 'varannan', 'utanTumme']);
+  const c1 = pick(COLOR_KEYS);
+  let c2 = pick(COLOR_KEYS); while (c2 === c1) c2 = pick(COLOR_KEYS);
+  let nails, req;
+  if (style === 'alla') { nails = Array(5).fill(c1); req = `${COLORS[c1].name} på alla naglar.`; }
+  else if (style === 'accent') { nails = Array(5).fill(c1); nails[3] = c2; req = `${COLORS[c1].name}, men ringfingret i ${COLORS[c2].name.toLowerCase()}.`; }
+  else if (style === 'varannan') { nails = [c1, c2, c1, c2, c1]; req = `${COLORS[c1].name} och ${COLORS[c2].name.toLowerCase()} varannan, tummen ${COLORS[c1].name.toLowerCase()}.`; }
+  else { nails = [null, c1, c1, c1, c1]; req = `${COLORS[c1].name} – men inte på tummen!`; }
+  const brand = Math.random() < 0.6 ? pick(BRAND_KEYS) : null;
+  const brandTxt = brand ? ` Och det MÅSTE vara ${BRANDS[brand].name}.` : ' Märket spelar ingen roll.';
+  return {
+    name: `${pick(RANDOM_NAMES)}, ${Math.floor(rand(18, 90))}`,
+    skin: pick(SKINS), hair: pick(HAIRCOLORS), hairStyle: pick(HAIRS), glasses: Math.random() < 0.3,
+    text: `${pick(RANDOM_LINES)} ${req}${brandTxt}`,
+    nails, brand, restless: 1 + day * 0.25 + Math.random() * 0.5,
+    events: { vift: 3, nys: 2, klia: 2, selfie: Math.random() < 0.3 ? 2 : 0 },
+    chatter: ['Hur länge har du hållit på med det här?', 'Oj. Okej. Mm.', 'Det kliar lite.', 'Är det meningen att det ska rinna?'],
+  };
+}
+
+// ---------------- Hand geometry (local coords, 720x720) ----------------
+const HW = 720, HH = 720;
+const HAND_BASE = { x: 30, y: 70 };
+const FINGERS = [ // thumb, index, middle, ring, pinky
+  { x: 205, y: 545, a: -0.95, len: 175, w: 74 },
+  { x: 268, y: 440, a: -0.20, len: 205, w: 64 },
+  { x: 345, y: 428, a: -0.04, len: 232, w: 68 },
+  { x: 420, y: 440, a: 0.10, len: 212, w: 64 },
+  { x: 485, y: 470, a: 0.27, len: 165, w: 54 },
+];
+let handCv = mk(HW, HH), maskCv = mk(HW, HH), glossCv = mk(HW, HH), paintCv = mk(HW, HH), compCv = mk(HW, HH);
+let skinData = null, maskData = null, nailArea = [0,0,0,0,0], skinArea = 1;
+const tableCv = mk(W, H);
+
+function rr(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function nailRect(f) { const nw = f.w * 0.68, nh = f.w * 0.86; return { x: -nw / 2, y: -f.len + f.w * 0.11, w: nw, h: nh, r: nw * 0.46 }; }
+
+function buildHand(skin) {
+  const outline = shade(skin, -0.35);
+  const c = handCv.getContext('2d');
+  c.clearRect(0, 0, HW, HH);
+  const shapes = (cc) => {
+    // palm
+    rr(cc, 190, 400, 340, 400, 120); cc.fill(); cc.stroke && 0;
+    for (const f of FINGERS) {
+      cc.save(); cc.translate(f.x, f.y); cc.rotate(f.a);
+      rr(cc, -f.w / 2, -f.len, f.w, f.len + 60, f.w / 2); cc.fill();
+      cc.restore();
+    }
+  };
+  // outline pass
+  c.save(); c.fillStyle = outline;
+  c.save(); c.translate(0, 0);
+  for (const [dx, dy] of [[-4,0],[4,0],[0,-4],[0,4],[-3,-3],[3,3],[3,-3],[-3,3]]) { c.save(); c.translate(dx, dy); shapes(c); c.restore(); }
+  c.restore(); c.restore();
+  c.fillStyle = skin; shapes(c);
+  // knuckle lines & shading
+  c.strokeStyle = shade(skin, -0.18); c.lineWidth = 3; c.lineCap = 'round';
+  for (const f of FINGERS) {
+    c.save(); c.translate(f.x, f.y); c.rotate(f.a);
+    for (const k of [0.38, 0.62]) {
+      const yy = -f.len * k;
+      c.beginPath(); c.moveTo(-f.w * 0.22, yy); c.quadraticCurveTo(0, yy - 6, f.w * 0.22, yy); c.stroke();
+    }
+    c.restore();
+  }
+  // nails
+  const m = maskCv.getContext('2d'); m.clearRect(0, 0, HW, HH);
+  const g = glossCv.getContext('2d'); g.clearRect(0, 0, HW, HH);
+  FINGERS.forEach((f, i) => {
+    const n = nailRect(f);
+    for (const [cc, col] of [[c, '#f7d3cb'], [m, `rgb(${(i + 1) * 40},0,0)`]]) {
+      cc.save(); cc.translate(f.x, f.y); cc.rotate(f.a);
+      cc.fillStyle = col; rr(cc, n.x, n.y, n.w, n.h, n.r); cc.fill();
+      if (cc === c) { cc.strokeStyle = shade(skin, -0.25); cc.lineWidth = 2; cc.stroke();
+        cc.fillStyle = 'rgba(255,255,255,.55)'; rr(cc, n.x + 4, n.y + n.h - 12, n.w - 8, 7, 4); cc.fill(); }
+      cc.restore();
+    }
+    g.save(); g.translate(f.x, f.y); g.rotate(f.a);
+    g.fillStyle = 'rgba(255,255,255,0.38)';
+    g.beginPath(); g.ellipse(n.x + n.w * 0.28, n.y + n.h * 0.42, n.w * 0.09, n.h * 0.27, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath(); g.arc(n.x + n.w * 0.3, n.y + n.h * 0.16, 2.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  });
+  skinData = c.getImageData(0, 0, HW, HH).data;
+  maskData = m.getImageData(0, 0, HW, HH).data;
+  nailArea = [0,0,0,0,0]; skinArea = 0;
+  for (let p = 0; p < HW * HH; p++) {
+    const id = nailIdAtIdx(p);
+    if (id >= 0) nailArea[id]++; else if (skinData[p * 4 + 3] > 200 && p / HW < 750 - HAND_BASE.y) skinArea++;
+  }
+  paintCv.getContext('2d').clearRect(0, 0, HW, HH);
+}
+function nailIdAtIdx(p) { if (maskData[p * 4 + 3] < 200) return -1; return Math.round(maskData[p * 4] / 40) - 1; }
+function localInfo(lx, ly) {
+  lx = Math.round(lx); ly = Math.round(ly);
+  if (lx < 0 || ly < 0 || lx >= HW || ly >= HH) return { onHand: false, nail: -1 };
+  const p = ly * HW + lx;
+  return { onHand: skinData[p * 4 + 3] > 120, nail: nailIdAtIdx(p) };
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const f = amt < 0 ? 0 : 255, t = Math.abs(amt);
+  r = Math.round(r + (f - r) * t); g = Math.round(g + (f - g) * t); b = Math.round(b + (f - b) * t);
+  return `rgb(${r},${g},${b})`;
+}
+
+// ---------------- Audio ----------------
+let ac = null;
+function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
+function tone(f1, f2, dur, type = 'sine', vol = 0.15) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f1, a.currentTime); o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + dur);
+  g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+}
+function noise(dur, freq, vol = 0.2, type = 'lowpass') {
+  const a = audio(); if (!a) return;
+  const buf = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const s = a.createBufferSource(); s.buffer = buf;
+  const fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = freq;
+  const g = a.createGain(); g.gain.value = vol;
+  s.connect(fl).connect(g).connect(a.destination); s.start();
+}
+const sfx = {
+  splat: () => { noise(0.18, 500, 0.35); tone(180, 60, 0.15, 'sine', 0.2); },
+  dip: () => tone(260, 720, 0.18, 'sine', 0.18),
+  knock: () => { tone(1300, 900, 0.08, 'triangle', 0.2); setTimeout(() => tone(1000, 700, 0.1, 'triangle', 0.15), 90); noise(0.5, 400, 0.25); },
+  sneeze: () => { noise(0.45, 1800, 0.4, 'bandpass'); },
+  ding: () => { tone(880, 880, 0.15, 'triangle', 0.15); setTimeout(() => tone(1320, 1320, 0.25, 'triangle', 0.15), 120); },
+  boo: () => { tone(300, 120, 0.6, 'sawtooth', 0.08); },
+  squish: () => noise(0.08, 900, 0.12),
+};
+
+// ---------------- Game state ----------------
+const G = {
+  state: 'title', day: 1, custIdx: 0, money: 0, dayMoney: 0, results: [],
+  cust: null, timeLeft: 60, t: 0,
+  hand: { ox: 0, oy: 0, tx: 0, ty: 0, rate: 4 },
+  event: null, nextEvent: 0,
+  bottles: [], spills: [], drips: [], toasts: [], splatDots: [],
+  speech: '', speechT: 0, mood: 0.7, liveMess: 0, reactCd: 0, warned: {},
+  tool: 'brush', focus: 1, steady: false,
+  result: null, buttons: [],
+};
+const brush = { x: 600, y: 400, vx: 0, vy: 0, px: 600, py: 400, color: null, brand: null, load: 0, speed: 0, tipped: false };
+const mouse = { x: 600, y: 400, down: false, painting: false };
+
+function startDay() { G.custIdx = 0; G.dayMoney = 0; G.results = []; nextCustomer(); }
+function nextCustomer() {
+  G.cust = (G.day === 1) ? SCRIPTED[G.custIdx] : randomCustomer(G.day);
+  buildHand(G.cust.skin);
+  tableCv.getContext('2d').clearRect(0, 0, W, H);
+  G.hand = { ox: 0, oy: 0, tx: 0, ty: 0, rate: 4 };
+  G.event = null; G.spills = []; G.drips = []; G.splatDots = [];
+  G.mood = 0.7; G.liveMess = 0; G.warned = {}; G.speech = ''; G.reactCd = 0;
+  G.timeLeft = 60; G.focus = 1; G.tool = 'brush';
+  brush.color = null; brush.brand = null; brush.load = 0;
+  setupShelf();
+  G.state = 'intro';
+}
+function setupShelf() {
+  const combos = new Set();
+  const c = G.cust;
+  c.nails.forEach(k => { if (k) combos.add((c.brand || pick(BRAND_KEYS)) + ':' + k); });
+  // decoys: same colour wrong brand
+  c.nails.forEach(k => { if (k) combos.add(pick(BRAND_KEYS) + ':' + k); });
+  while (combos.size < 12) combos.add(pick(BRAND_KEYS) + ':' + pick(COLOR_KEYS));
+  const list = shuffle([...combos].slice(0, 12));
+  G.bottles = list.map((s, i) => {
+    const [b, col] = s.split(':');
+    const cx = 845 + (i % 3) * 112, cy = 215 + Math.floor(i / 3) * 118;
+    return { brand: b, color: col, x: cx, y: cy, w: 52, h: 78, tipped: false, wob: 0 };
+  });
+}
+
+// ---------------- Painting ----------------
+function stamp(gx, gy, r, colKey, toTableOnly = false) {
+  const hx = HAND_BASE.x + G.hand.ox, hy = HAND_BASE.y + G.hand.oy;
+  const lx = gx - hx, ly = gy - hy;
+  const info = localInfo(lx, ly);
+  const col = COLORS[colKey].hex;
+  if (info.onHand && !toTableOnly) {
+    const c = paintCv.getContext('2d'); c.fillStyle = col;
+    c.beginPath(); c.arc(lx, ly, r, 0, Math.PI * 2); c.fill();
+    return info;
+  }
+  const t = tableCv.getContext('2d'); t.fillStyle = col;
+  t.beginPath(); t.arc(gx, gy, r, 0, Math.PI * 2); t.fill();
+  return info;
+}
+function erase(gx, gy, r) {
+  const hx = HAND_BASE.x + G.hand.ox, hy = HAND_BASE.y + G.hand.oy;
+  for (const [c, x, y] of [[paintCv.getContext('2d'), gx - hx, gy - hy], [tableCv.getContext('2d'), gx, gy]]) {
+    c.save(); c.globalCompositeOperation = 'destination-out';
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.restore();
+  }
+}
+function splat(gx, gy, r, colKey) {
+  stamp(gx, gy, r, colKey);
+  const n = 4 + Math.floor(r / 3);
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), d = rand(r * 0.8, r * 2.6);
+    stamp(gx + Math.cos(a) * d, gy + Math.sin(a) * d, rand(1.5, r * 0.35), colKey);
+  }
+}
+function react(info) {
+  if (G.reactCd > 0) return;
+  const c = G.cust;
+  if (info.nail >= 0) {
+    const want = c.nails[info.nail];
+    if (want === null && !G.warned['n' + info.nail]) {
+      G.warned['n' + info.nail] = 1; G.mood -= 0.25; say(info.nail === 0 ? 'TUMMEN!!! Jag sa INTE tummen!' : `Inte ${FINGER_NAMES[info.nail].toLowerCase()}!`); sfx.boo();
+    } else if (want && brush.color !== want && !G.warned['w' + info.nail]) {
+      G.warned['w' + info.nail] = 1; G.mood -= 0.15; say(`Öh… ${COLORS[brush.color].name.toLowerCase()}? Jag bad om ${COLORS[want].name.toLowerCase()}!`);
+    }
+  } else if (info.onHand) {
+    G.liveMess += 1;
+    if (G.liveMess % 25 === 0) { G.mood -= 0.08; say(pick(['Hallå! Det där är min HUD!', 'Aj, det kittlas!', 'Ska knogarna också vara lackade?', 'Oj oj oj oj…', 'Du vet att nageln är den hårda biten, va?'])); }
+  } else {
+    G.liveMess += 0.3;
+  }
+}
+function say(txt, dur = 2.6) { G.speech = txt; G.speechT = dur; G.reactCd = 1.2; }
+function toast(txt, col = '#fff') { G.toasts.push({ txt, col, t: 2 }); }
+
+// ---------------- Input ----------------
+function toCanvas(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+cv.addEventListener('pointermove', e => { const p = toCanvas(e); mouse.x = p.x; mouse.y = p.y; });
+cv.addEventListener('pointerdown', e => {
+  audio(); cv.setPointerCapture(e.pointerId);
+  const p = toCanvas(e); mouse.x = p.x; mouse.y = p.y; mouse.down = true;
+  // buttons first (use real mouse position)
+  for (const b of G.buttons) if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) { b.fn(); mouse.painting = false; return; }
+  if (G.state !== 'paint') return;
+  for (const bt of G.bottles) {
+    if (p.x > bt.x - bt.w / 2 - 6 && p.x < bt.x + bt.w / 2 + 6 && p.y > bt.y - bt.h / 2 - 20 && p.y < bt.y + bt.h / 2 + 6) {
+      if (bt.tipped) { bt.tipped = false; bt.wob = 1; sfx.knock(); toast('Du ställde upp flaskan igen. Lite kladdig nu.'); }
+      else { brush.color = bt.color; brush.brand = bt.brand; brush.load = BRANDS[bt.brand].overload; bt.wob = 0.6; sfx.dip(); G.tool = 'brush'; }
+      mouse.painting = false; return;
+    }
+  }
+  mouse.painting = true;
+});
+addEventListener('pointerup', () => { mouse.down = false; mouse.painting = false; });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { G.steady = true; e.preventDefault(); }
+  if (e.key === '1') G.tool = 'brush';
+  if (e.key === '2') G.tool = 'aceton';
+});
+addEventListener('keyup', e => { if (e.code === 'Space') G.steady = false; });
+
+// ---------------- Customer events ----------------
+function scheduleEvent() { G.nextEvent = G.t + rand(6, 12) / G.cust.restless; }
+function startEvent() {
+  const ev = G.cust.events; const pool = [];
+  for (const k in ev) for (let i = 0; i < ev[k]; i++) pool.push(k);
+  if (!pool.length) return;
+  const type = pick(pool);
+  G.event = { type, t: 0 };
+  if (type === 'nys') say('A… a… aaa…', 1.7);
+  if (type === 'vift') say(pick(G.cust.chatter), 3);
+  if (type === 'klia') say('Vänta, måste bara klia mig på näsan.', 2.5);
+  if (type === 'selfie') say('Vänta, ska bara ta en selfie! Säg nagellack!', 2.5);
+}
+function updateEvent(dt) {
+  const h = G.hand;
+  if (!G.event) { h.tx = 0; h.ty = 0; h.rate = 3; if (G.t > G.nextEvent) startEvent(); return; }
+  const e = G.event; e.t += dt;
+  if (e.type === 'nys') {
+    h.tx = Math.sin(G.t * 30) * 2; h.ty = 0; h.rate = 10;
+    if (e.t > 1.6 && !e.done) { e.done = true; sfx.sneeze(); say('ATJOOOO!!', 1.5); h.ox += rand(-90, 90); h.oy += rand(-70, 60);
+      // a sneeze while painting = guaranteed blob
+      if (mouse.painting && brush.color && brush.load > 0.1) splat(brush.x, brush.y, 10, brush.color); }
+    if (e.t > 2.6) end();
+  } else if (e.type === 'vift') {
+    h.tx = Math.sin(e.t * 4.2) * 45; h.ty = Math.cos(e.t * 3.1) * 18; h.rate = 6;
+    if (e.t > 3) end();
+  } else if (e.type === 'klia' || e.type === 'selfie') {
+    h.rate = 3.5;
+    if (e.t < 2.4) { h.tx = e.type === 'selfie' ? -60 : 20; h.ty = 520; } else { h.tx = 0; h.ty = 0; }
+    if (e.t > 3.4) end();
+  }
+  function end() { G.event = null; scheduleEvent(); }
+}
+
+// ---------------- Update ----------------
+function update(dt) {
+  G.t += dt;
+  for (const t of G.toasts) t.t -= dt; G.toasts = G.toasts.filter(t => t.t > 0);
+  for (const b of G.bottles) b.wob = Math.max(0, b.wob - dt * 2);
+  // brush physics (always, so it feels alive on title too)
+  const speed = Math.hypot(brush.vx, brush.vy);
+  const steady = G.steady && G.focus > 0 && G.state === 'paint';
+  const stiff = steady ? 0.24 : 0.13, damp = steady ? 0.62 : 0.78;
+  brush.vx = brush.vx * damp + (mouse.x - brush.x) * stiff;
+  brush.vy = brush.vy * damp + (mouse.y - brush.y) * stiff;
+  brush.px = brush.x; brush.py = brush.y;
+  const amp = (steady ? 0.6 : 2.6 + G.day * 0.6) + speed * (steady ? 0.02 : 0.09);
+  const tt = G.t;
+  const jx = amp * (Math.sin(tt * 9.1) + 0.6 * Math.sin(tt * 15.3 + 1.3) + 0.35 * Math.sin(tt * 23.7 + 2.1));
+  const jy = amp * (Math.sin(tt * 8.3 + 0.7) + 0.6 * Math.sin(tt * 13.9 + 2.6) + 0.35 * Math.sin(tt * 27.1 + 0.4));
+  brush.x += brush.vx + (jx - (brush.jx || 0)); brush.y += brush.vy + (jy - (brush.jy || 0));
+  brush.jx = jx; brush.jy = jy;
+  brush.speed = Math.hypot(brush.x - brush.px, brush.y - brush.py) / Math.max(dt, 0.001);
+
+  if (G.state !== 'paint') return;
+
+  G.focus = steady ? Math.max(0, G.focus - dt * 0.4) : Math.min(1, G.focus + dt * 0.12);
+  G.timeLeft -= dt; G.reactCd -= dt;
+  if (G.speechT > 0) G.speechT -= dt;
+  if (G.timeLeft <= 0) { G.timeLeft = 0; toast('Tiden är ute!', '#ffd25e'); finishCustomer(); return; }
+  updateEvent(dt);
+  const h = G.hand; const k = 1 - Math.exp(-h.rate * dt);
+  h.ox += (h.tx - h.ox) * k; h.oy += (h.ty - h.oy) * k;
+
+  // knocking bottles over
+  for (const bt of G.bottles) {
+    if (!bt.tipped && brush.speed > 2200 && Math.abs(brush.x - bt.x) < bt.w / 2 + 4 && Math.abs(brush.y - bt.y) < bt.h / 2 + 4) {
+      bt.tipped = true; bt.dir = brush.vx >= 0 ? 1 : -1; sfx.knock();
+      G.spills.push({ x: bt.x + bt.dir * 40, y: bt.y + bt.h / 2 - 10, color: bt.color, t: 0 });
+      toast(`KRASCH! Du välte ${BRANDS[bt.brand].name} ${COLORS[bt.color].name.toLowerCase()}!`, '#ff8a8a');
+      G.mood -= 0.05;
+    }
+  }
+  for (const s of G.spills) {
+    if (s.t < 1.4) { s.t += dt; stamp(s.x + rand(-1, 1) * s.t * 30, s.y + rand(-0.4, 0.4) * s.t * 18, 6 + s.t * 16, s.color, true); }
+  }
+
+  // painting / erasing
+  if (mouse.painting) {
+    if (G.tool === 'aceton') {
+      const d = Math.hypot(brush.x - brush.px, brush.y - brush.py), steps = Math.max(1, Math.ceil(d / 4));
+      for (let i = 1; i <= steps; i++) erase(brush.px + (brush.x - brush.px) * i / steps, brush.py + (brush.y - brush.py) * i / steps, 13);
+      if (Math.random() < dt * 0.6) say(pick(['Det luktar som en bensinmack här.', 'Usch, aceton!', 'Det svider lite…']));
+    } else if (brush.color && brush.load > 0.02) {
+      const B = BRANDS[brush.brand];
+      const d = Math.hypot(brush.x - brush.px, brush.y - brush.py);
+      const r = B.base + brush.load * B.blob;
+      const steps = Math.max(1, Math.ceil(d / (r * 0.35)));
+      for (let i = 1; i <= steps; i++) {
+        const x = brush.px + (brush.x - brush.px) * i / steps, y = brush.py + (brush.y - brush.py) * i / steps;
+        const info = stamp(x, y, r * rand(0.85, 1.1), brush.color);
+        if (info.nail >= 0) G.usedBrands.add(brush.brand);
+        react(info);
+      }
+      brush.load = Math.max(0, brush.load - (d * 0.0016 + dt * 0.05) * B.thirst);
+      if (Math.random() < dt * 4) sfx.squish();
+    } else if (!G.warned.empty && G.speechT <= 0) {
+      G.warned.empty = 1; toast('Penseln är torr – doppa i en flaska!', '#ffd25e');
+    }
+  }
+  // drips
+  if (brush.color && G.tool === 'brush' && brush.load > 0.55) {
+    const B = BRANDS[brush.brand];
+    if (Math.random() < B.drip * brush.load * (1 + brush.speed / 600) * 60 * dt) {
+      G.drips.push({ x: brush.x, y: brush.y + 4, vy: 40, t: 0, life: rand(0.25, 0.5), r: 3 + brush.load * 5, color: brush.color });
+      brush.load -= 0.07;
+    }
+  }
+  for (const d of G.drips) {
+    d.t += dt; d.vy += 900 * dt; d.y += d.vy * dt;
+    if (d.t > d.life) { d.dead = true; splat(d.x, d.y, d.r, d.color); sfx.splat(); const info = localInfo(d.x - HAND_BASE.x - G.hand.ox, d.y - HAND_BASE.y - G.hand.oy); if (info.onHand && info.nail < 0) { G.liveMess += 6; if (G.reactCd <= 0) say(pick(['Det DROPPADE på mig!', 'Klafs. Tack så mycket.', 'Var det där med flit?'])); } }
+  }
+  G.drips = G.drips.filter(d => !d.dead);
+  G.mood = clamp(G.mood + dt * 0.01, -1, 1);
+}
+
+// ---------------- Scoring ----------------
+function nearestColor(r, g, b) {
+  let best = null, bd = 1e9;
+  for (const k of COLOR_KEYS) { const c = COLORS[k].rgb; const d = (c[0]-r)**2 + (c[1]-g)**2 + (c[2]-b)**2; if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+function evaluate() {
+  const pd = paintCv.getContext('2d').getImageData(0, 0, HW, HH).data;
+  const per = [0,1,2,3,4].map(() => ({}));
+  let skinMess = 0;
+  const maxRow = 750 - HAND_BASE.y;
+  for (let y = 0; y < Math.min(HH, maxRow); y++) for (let x = 0; x < HW; x++) {
+    const p = y * HW + x;
+    if (pd[p * 4 + 3] < 120) continue;
+    const id = nailIdAtIdx(p);
+    if (id >= 0) { const k = nearestColor(pd[p*4], pd[p*4+1], pd[p*4+2]); per[id][k] = (per[id][k] || 0) + 1; }
+    else if (skinData[p * 4 + 3] > 200) skinMess++;
+  }
+  const td = tableCv.getContext('2d').getImageData(0, 0, W, H).data;
+  let tableMess = 0; for (let i = 3; i < td.length; i += 8) if (td[i] > 120) tableMess++;
+  tableMess *= 2;
+  const nails = per.map((counts, i) => {
+    const want = G.cust.nails[i], area = nailArea[i] || 1;
+    let total = 0; for (const k in counts) total += counts[k];
+    if (want === null) { const s = 1 - Math.min(1, total / area * 3); return { want, score: s, cov: total / area, ok: s > 0.8 }; }
+    const good = (counts[want] || 0) / area, bad = (total - (counts[want] || 0)) / area;
+    const s = clamp(good * 1.15 - bad * 1.3, 0, 1);
+    let main = null, mv = 0; for (const k in counts) if (counts[k] > mv) { mv = counts[k]; main = k; }
+    return { want, score: s, cov: good, main, ok: s > 0.75 };
+  });
+  const avg = nails.reduce((a, n) => a + n.score, 0) / 5;
+  const skinPct = skinMess / skinArea * 100, tablePct = tableMess / (W * H) * 100;
+  const messPen = Math.min(1, skinPct / 14 + tablePct / 6);
+  // brand check: which brands were used? we track painted brands
+  const brandOk = !G.cust.brand || [...G.usedBrands].every(b => b === G.cust.brand);
+  let stars = 5 * (avg * 0.72 + (1 - messPen) * 0.28);
+  if (!brandOk) stars -= 1.2;
+  stars = clamp(Math.round(stars), 0, 5);
+  let pay = Math.round(300 * avg / 10) * 10;
+  if (!brandOk) pay = Math.round(pay * 0.6 / 10) * 10;
+  const tip = stars >= 4 ? (stars - 3) * 60 : 0;
+  const lines = [];
+  lines.push({ t: `Lackarbete (${Math.round(avg * 100)} %)`, v: pay });
+  if (tip) lines.push({ t: 'Dricks!', v: tip });
+  if (skinPct > 12) lines.push({ t: 'Kemtvätt av fingrar', v: -80 });
+  if (tablePct > 4) lines.push({ t: 'Sanering av arbetsbänken', v: -50 });
+  const spilled = G.bottles.filter(b => b.tipped).length;
+  if (spilled) lines.push({ t: `Vältade flaskor ×${spilled}`, v: -25 * spilled });
+  const total = lines.reduce((a, l) => a + l.v, 0);
+  const quotes = [
+    ['Det här är en brottsplats. Jag ringer polisen.', 'Mina händer ser ut som en smörgåstårta.'],
+    ['Jag ska säga till alla att jag ramlade i en färghink.', 'Hade min treåring hjälpt dig?'],
+    ['Mja. På håll. I mörker. Kanske.', 'Det är… konstnärligt, får man säga.'],
+    ['Inte illa! Lite kladd här och där bara.', 'Godkänt. Jag tvättar bort resten hemma.'],
+    ['Wow, snyggt! Jag kommer tillbaka!', 'Precis vad jag ville ha!'],
+    ['MÄSTERVERK! Jag ska rama in mina händer!', 'Du är en nagelkirurg i världsklass!'],
+  ];
+  let quote = pick(quotes[stars]);
+  if (!brandOk && G.cust.brand) quote = `Det där var ju inte ${BRANDS[G.cust.brand].name}! ` + quote;
+  return { nails, skinPct, tablePct, brandOk, stars, lines, total, quote };
+}
+function finishCustomer() {
+  if (G.state !== 'paint') return;
+  mouse.painting = false;
+  G.result = evaluate();
+  G.money += G.result.total; G.dayMoney += G.result.total;
+  G.results.push(G.result);
+  G.state = 'result';
+  G.hand.tx = G.hand.ty = G.hand.ox = G.hand.oy = 0; G.event = null;
+  if (G.result.stars >= 3) sfx.ding(); else sfx.boo();
+}
+
+// ---------------- Drawing helpers ----------------
+function text(t, x, y, size = 20, col = '#fff', align = 'left', weight = 'bold', font = '"Trebuchet MS", sans-serif') {
+  ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+}
+function wrap(t, x, y, maxW, size, col, lh = 1.25, align = 'left') {
+  ctx.font = `bold ${size}px "Trebuchet MS", sans-serif`;
+  const words = t.split(' '); let line = '', yy = y;
+  for (const w of words) { const test = line ? line + ' ' + w : w; if (ctx.measureText(test).width > maxW && line) { text(line, x, yy, size, col, align); line = w; yy += size * lh; } else line = test; }
+  if (line) text(line, x, yy, size, col, align);
+  return yy;
+}
+function button(label, x, y, w, h, fn, col = '#ff5fb0', active = false) {
+  const hover = mouse.x > x && mouse.x < x + w && mouse.y > y && mouse.y < y + h;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; rr(ctx, x + 3, y + 5, w, h, 14); ctx.fill();
+  ctx.fillStyle = active ? '#fff' : (hover ? shade(col, 0.2) : col); rr(ctx, x, y, w, h, 14); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a2f'; ctx.stroke();
+  text(label, x + w / 2, y + h / 2 + 1, 22, active ? col : '#fff', 'center');
+  ctx.restore();
+  G.buttons.push({ x, y, w, h, fn });
+}
+function drawBottle(x, y, colKey, brandKey, scale = 1, tipped = false, dir = 1, wob = 0, sel = false) {
+  const B = BRANDS[brandKey], C = COLORS[colKey];
+  ctx.save(); ctx.translate(x, y + 39 * scale);
+  ctx.rotate(tipped ? dir * Math.PI / 2 : Math.sin(G.t * 30) * wob * 0.15);
+  ctx.scale(scale, scale);
+  if (sel) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(0, -39, 42, 58, 0, 0, Math.PI * 2); ctx.fill(); }
+  ctx.translate(0, -39);
+  // body
+  ctx.fillStyle = '#2b1a2f'; rr(ctx, -27, -13, 54, 55, 14); ctx.fill();
+  ctx.fillStyle = C.hex; rr(ctx, -24, -10, 48, 49, 12); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(ctx, -18, -6, 7, 36, 4); ctx.fill();
+  // label
+  ctx.fillStyle = B.label; rr(ctx, -22, 10, 44, 16, 4); ctx.fill();
+  ctx.font = 'bold 9px "Trebuchet MS", sans-serif'; ctx.fillStyle = B.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(B.short, 0, 18.5);
+  // neck + cap
+  ctx.fillStyle = '#2b1a2f'; rr(ctx, -11, -40, 22, 31, 5); ctx.fill();
+  ctx.fillStyle = brandKey === 'glamora' ? '#d4a93a' : (brandKey === 'kletolin' ? '#3a3a3a' : '#9a9a9a');
+  rr(ctx, -8.5, -38, 17, 27, 4); ctx.fill();
+  ctx.restore();
+}
+function drawFace(cx, cy, r, cust, mood, talking, sneezing) {
+  ctx.save(); ctx.translate(cx, cy);
+  const s = r / 50; ctx.scale(s, s);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a2f';
+  // hair back
+  ctx.fillStyle = cust.hair;
+  if (cust.hairStyle === 'lang') { rr(ctx, -56, -40, 112, 110, 40); ctx.fill(); ctx.stroke(); }
+  // neck & head
+  ctx.fillStyle = cust.skin;
+  ctx.beginPath(); ctx.ellipse(0, 0, 46, 52, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // ears
+  for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * 46, 4, 8, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  // hair front
+  ctx.fillStyle = cust.hair;
+  if (cust.hairStyle === 'knut') { ctx.beginPath(); ctx.arc(0, -60, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(0, -30, 47, 26, 0, Math.PI, 0); ctx.fill(); ctx.stroke(); }
+  else if (cust.hairStyle === 'spik') { ctx.beginPath(); ctx.moveTo(-46, -18); for (let i = 0; i <= 8; i++) ctx.lineTo(-46 + i * 11.5, i % 2 ? -72 : -36); ctx.lineTo(46, -18); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  else if (cust.hairStyle === 'keps') { ctx.fillStyle = '#1f4fa0'; ctx.beginPath(); ctx.ellipse(0, -30, 48, 30, 0, Math.PI, 0); ctx.fill(); ctx.stroke(); rr(ctx, -10, -36, 76, 12, 6); ctx.fill(); ctx.stroke(); text('H', 0, -42, 20, '#ffd400', 'center'); }
+  else { ctx.beginPath(); ctx.ellipse(0, -28, 48, 30, 0, Math.PI, 0); ctx.fill(); ctx.stroke(); }
+  // cheeks
+  ctx.fillStyle = 'rgba(255,90,120,.25)'; ctx.beginPath(); ctx.arc(-26, 16, 9, 0, 7); ctx.arc(26, 16, 9, 0, 7); ctx.fill();
+  // eyes
+  const squint = sneezing;
+  for (const sx of [-1, 1]) {
+    if (squint) { ctx.beginPath(); ctx.moveTo(sx * 18 - 8, -2); ctx.lineTo(sx * 18 + 8, 2); ctx.moveTo(sx * 18 - 8, 6); ctx.lineTo(sx * 18 + 8, 2); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(sx * 18, 0, 10, 12, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2b1a2f'; ctx.beginPath(); ctx.arc(sx * 18 + (mouse.x - 600) / 300, 2 + (mouse.y - 400) / 300, 4.5, 0, 7); ctx.fill();
+    }
+    // brows
+    ctx.beginPath(); const ang = -mood * 0.35 * sx; ctx.save(); ctx.translate(sx * 18, -18); ctx.rotate(ang); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.restore(); ctx.lineWidth = 4; ctx.stroke(); ctx.lineWidth = 3;
+  }
+  if (cust.glasses) { ctx.strokeStyle = '#7a4a1a'; ctx.beginPath(); ctx.arc(-18, 0, 15, 0, 7); ctx.moveTo(33, 0); ctx.arc(18, 0, 15, 0, 7); ctx.moveTo(-3, 0); ctx.lineTo(3, 0); ctx.stroke(); ctx.strokeStyle = '#2b1a2f'; }
+  // nose
+  ctx.beginPath(); ctx.moveTo(0, 6); ctx.quadraticCurveTo(-7, 18, 2, 19); ctx.stroke();
+  // mouth
+  const open = talking ? Math.abs(Math.sin(G.t * 14)) * 8 : 0;
+  if (sneezing) { ctx.fillStyle = '#7a1f2b'; ctx.beginPath(); ctx.ellipse(0, 33, 9, 11, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+  else {
+    ctx.fillStyle = '#7a1f2b';
+    ctx.beginPath(); ctx.moveTo(-16, 32); ctx.quadraticCurveTo(0, 32 + mood * 16 + open, 16, 32);
+    if (open > 1) { ctx.quadraticCurveTo(0, 32 + mood * 6 - open * 0.3, -16, 32); ctx.fill(); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawBrushCursor() {
+  const x = brush.x, y = brush.y;
+  ctx.save(); ctx.translate(x, y);
+  const ang = -0.55 + brush.vx * 0.004;
+  ctx.rotate(ang);
+  if (G.tool === 'aceton' && G.state === 'paint') {
+    ctx.fillStyle = '#f0f0f0'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 3;
+    rr(ctx, -3, 8, 6, 110, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e6f3ff'; ctx.beginPath(); ctx.ellipse(0, 4, 11, 14, 0, 0, 7); ctx.fill(); ctx.stroke();
+  } else {
+    // handle
+    ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 3;
+    ctx.fillStyle = brush.brand === 'glamora' ? '#d4a93a' : (brush.brand === 'kletolin' ? '#3a3a3a' : '#bbb');
+    rr(ctx, -6, 30, 12, 100, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c9c0d0'; rr(ctx, -4, 12, 8, 22, 2); ctx.fill(); ctx.stroke();
+    // bristles
+    const r = brush.color ? 4 + brush.load * 6 : 4;
+    ctx.fillStyle = brush.color && brush.load > 0.02 ? COLORS[brush.color].hex : '#d8c8a8';
+    ctx.beginPath(); ctx.moveTo(-5, 14); ctx.quadraticCurveTo(-r - 2, 2, 0, -2 - r * 0.4); ctx.quadraticCurveTo(r + 2, 2, 5, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  // hanging drop
+  if (brush.color && brush.load > 0.7 && G.tool === 'brush') {
+    const dl = (brush.load - 0.7) * 20 + Math.sin(G.t * 6) * 2;
+    ctx.fillStyle = COLORS[brush.color].hex;
+    ctx.beginPath(); ctx.moveTo(x - 3, y); ctx.quadraticCurveTo(x - 5, y + dl, x, y + dl + 5); ctx.quadraticCurveTo(x + 5, y + dl, x + 3, y); ctx.fill();
+  }
+  if (G.steady && G.focus > 0 && G.state === 'paint') { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 22, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+}
+function drawNailPlan(x, y, nails, size = 22) {
+  nails.forEach((k, i) => {
+    const xx = x + i * (size + 8);
+    ctx.fillStyle = k ? COLORS[k].hex : '#f7d3cb'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 2.5;
+    rr(ctx, xx, y, size, size * 1.25, size * 0.45); ctx.fill(); ctx.stroke();
+    if (!k) { ctx.strokeStyle = '#d81b2c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(xx + 3, y + 3); ctx.lineTo(xx + size - 3, y + size * 1.25 - 3); ctx.moveTo(xx + size - 3, y + 3); ctx.lineTo(xx + 3, y + size * 1.25 - 3); ctx.stroke(); }
+  });
+}
+
+// ---------------- Scenes ----------------
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ffd9e8'); g.addColorStop(1, '#f7b6d2');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // towel on table
+  ctx.fillStyle = '#fff6fb'; rr(ctx, 40, 230, 720, 560, 30); ctx.fill();
+  ctx.strokeStyle = '#f39cc4'; ctx.lineWidth = 4; ctx.setLineDash([12, 10]); rr(ctx, 56, 246, 688, 540, 24); ctx.stroke(); ctx.setLineDash([]);
+  // shelf
+  ctx.fillStyle = '#7b4a6b'; rr(ctx, 785, 120, 395, 520, 20); ctx.fill();
+  ctx.fillStyle = '#9a6086'; rr(ctx, 795, 130, 375, 500, 16); ctx.fill();
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = '#5e3552'; ctx.fillRect(800, 256 + i * 118, 365, 8); }
+  text('LACKHYLLAN', 982, 150, 18, '#ffe3f1', 'center');
+}
+function drawHand() {
+  const hx = HAND_BASE.x + G.hand.ox, hy = HAND_BASE.y + G.hand.oy;
+  ctx.drawImage(handCv, hx, hy);
+  const cc = compCv.getContext('2d');
+  cc.globalCompositeOperation = 'source-over'; cc.clearRect(0, 0, HW, HH);
+  cc.drawImage(paintCv, 0, 0);
+  cc.globalCompositeOperation = 'destination-in'; cc.drawImage(handCv, 0, 0);
+  cc.globalCompositeOperation = 'source-over';
+  ctx.drawImage(compCv, hx, hy);
+  ctx.drawImage(glossCv, hx, hy);
+}
+function drawShelf() {
+  for (const b of G.bottles) {
+    const hover = G.state === 'paint' && Math.abs(mouse.x - b.x) < 32 && Math.abs(mouse.y - b.y) < 48;
+    drawBottle(b.x, b.y, b.color, b.brand, 1, b.tipped, b.dir, b.wob, brush.color === b.color && brush.brand === b.brand);
+    if (hover) {
+      ctx.fillStyle = 'rgba(43,26,47,.9)'; rr(ctx, b.x - 80, b.y - 82, 160, 36, 8); ctx.fill();
+      text(`${BRANDS[b.brand].name} – ${COLORS[b.color].name}`, b.x, b.y - 71, 13, '#fff', 'center');
+      text(b.tipped ? 'Klicka för att ställa upp' : BRANDS[b.brand].desc, b.x, b.y - 56, 10, '#ffc2e0', 'center', 'normal');
+    }
+  }
+}
+function drawHUD() {
+  // top bubble with face
+  const c = G.cust;
+  const sneezing = G.event && G.event.type === 'nys' && G.event.t < 2;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 3;
+  rr(ctx, 130, 14, 640, 112, 18); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(132, 60); ctx.lineTo(112, 72); ctx.lineTo(132, 80); ctx.fillStyle = '#fff'; ctx.fill();
+  drawFace(62, 70, 52, c, G.mood, G.speechT > 0, sneezing);
+  text(c.name, 148, 34, 17, '#b0216e');
+  if (G.speechT > 0) wrap('”' + G.speech + '”', 148, 62, 600, 19, '#2b1a2f');
+  else {
+    text('Önskemål:', 148, 64, 15, '#555');
+    drawNailPlan(240, 50, c.nails, 20);
+    text('T  P  L  R  L', 240, 98, 12, '#999', 'left', 'normal');
+    text(c.brand ? `Märke: ${BRANDS[c.brand].name}` : 'Märke: valfritt', 410, 64, 17, '#2b1a2f');
+    text('(håll muspekaren på flaskor för info)', 410, 90, 12, '#888', 'left', 'normal');
+  }
+  // right HUD
+  ctx.fillStyle = 'rgba(43,26,47,.85)'; rr(ctx, 785, 14, 395, 96, 16); ctx.fill();
+  text(`Dag ${G.day} · Kund ${G.custIdx + 1}/5`, 805, 38, 17, '#ffc2e0');
+  text(`${G.money} kr`, 1160, 38, 24, '#ffe08a', 'right');
+  const tl = Math.ceil(G.timeLeft);
+  text(`⏱ ${tl} s`, 805, 72, 24, tl <= 10 ? '#ff6b6b' : '#fff');
+  // focus meter
+  text('Lugn (mellanslag)', 930, 64, 12, '#ccc', 'left', 'normal');
+  ctx.fillStyle = '#4a3050'; rr(ctx, 930, 76, 230, 14, 7); ctx.fill();
+  ctx.fillStyle = G.focus > 0.2 ? '#7fe0c0' : '#ff8a8a'; rr(ctx, 930, 76, Math.max(14, 230 * G.focus), 14, 7); ctx.fill();
+  // paint load
+  if (brush.color) {
+    text(`I penseln: ${BRANDS[brush.brand].name} ${COLORS[brush.color].name.toLowerCase()}`, 800, 660, 14, '#2b1a2f');
+    ctx.fillStyle = '#e8c4d8'; rr(ctx, 800, 674, 160, 10, 5); ctx.fill();
+    ctx.fillStyle = COLORS[brush.color].hex; rr(ctx, 800, 674, Math.max(10, 160 * Math.min(1, brush.load)), 10, 5); ctx.fill();
+  } else text('Klicka på en flaska för att doppa penseln', 800, 668, 13, '#2b1a2f');
+  button('🖌 Pensel', 785, 692, 125, 46, () => G.tool = 'brush', '#b0216e', G.tool === 'brush');
+  button('🧴 Aceton', 918, 692, 125, 46, () => G.tool = 'aceton', '#3d7fb8', G.tool === 'aceton');
+  button('Klar!', 1051, 692, 129, 46, finishCustomer, '#26a35a');
+}
+function drawToasts() {
+  G.toasts.forEach((t, i) => {
+    const a = Math.min(1, t.t * 2);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(43,26,47,.85)'; ctx.font = 'bold 20px "Trebuchet MS"';
+    const w = ctx.measureText(t.txt).width + 40;
+    rr(ctx, 400 - w / 2, 150 + i * 46 - (2 - t.t) * 10, w, 38, 12); ctx.fill();
+    text(t.txt, 400, 169 + i * 46 - (2 - t.t) * 10, 20, t.col, 'center');
+    ctx.globalAlpha = 1;
+  });
+}
+function panel(x, y, w, h) {
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, x + 6, y + 10, w, h, 26); ctx.fill();
+  ctx.fillStyle = '#fff6fb'; ctx.strokeStyle = '#2b1a2f'; ctx.lineWidth = 4; rr(ctx, x, y, w, h, 26); ctx.fill(); ctx.stroke();
+}
+function drawTitle() {
+  drawBackground();
+  // bottles parade
+  BRAND_KEYS.forEach((b, i) => COLOR_KEYS.slice(0, 4).forEach((c, j) => drawBottle(860 + j * 80, 220 + i * 125, COLOR_KEYS[(i * 2 + j) % 7], b, 0.9, false, 1, 0.3 * Math.sin(G.t * 2 + i + j) ** 8)));
+  panel(80, 90, 650, 560);
+  ctx.save(); ctx.translate(405, 175); ctx.rotate(-0.04 + Math.sin(G.t * 2) * 0.02);
+  text('KLADDSALONGEN', 0, 0, 64, '#b0216e', 'center'); ctx.restore();
+  text('– en kletig nagelsalong –', 405, 232, 22, '#7b4a6b', 'center');
+  const lines = [
+    '💅 Kunder kommer in med bestämda önskemål.',
+    '🖱  Klicka på en flaska för att doppa penseln.',
+    '🖌  Håll inne musknappen för att lacka naglarna.',
+    '🤲 Din hand darrar. Penseln släpar efter. Det droppar.',
+    '🫁 Håll MELLANSLAG för att andas lugnt (kostar fokus).',
+    '🧴 Aceton (tangent 2) tar bort kladd – och lack.',
+    '🤧 Kunderna nyser, viftar och tar selfies. Var beredd!',
+    '🏷  Fel märke = sur kund. Välta flaskor = dyrt.',
+  ];
+  lines.forEach((l, i) => text(l, 120, 285 + i * 34, 18, '#2b1a2f', 'left', 'normal'));
+  button('Öppna salongen!', 255, 570, 300, 60, () => { G.day = 1; G.money = 0; startDay(); }, '#ff5fb0');
+}
+function drawIntro() {
+  drawBackground(); drawHand(); drawShelf();
+  panel(150, 100, 620, 470);
+  const c = G.cust;
+  drawFace(260, 220, 75, c, 0.5, true, false);
+  text('Ny kund!', 360, 150, 20, '#7b4a6b');
+  text(c.name, 360, 182, 32, '#b0216e');
+  wrap('”' + c.text + '”', 360, 225, 380, 18, '#2b1a2f');
+  text('Önskemål per nagel:', 190, 352, 18, '#2b1a2f');
+  drawNailPlan(190, 372, c.nails, 34);
+  FINGER_NAMES.forEach((f, i) => text(f.slice(0, 4) + '.', 190 + i * 42 + 17, 427, 11, '#666', 'center', 'normal'));
+  text(c.brand ? `Märke: ${BRANDS[c.brand].name}` : 'Märke: valfritt', 420, 392, 22, '#2b1a2f');
+  if (c.brand) text(BRANDS[c.brand].desc, 420, 420, 15, '#7b4a6b', 'left', 'normal');
+  button('Sätt igång!', 330, 480, 260, 56, () => { G.state = 'paint'; G.usedBrands = new Set(); scheduleEvent(); say(c.text.split('.')[0] + '.', 2.5); }, '#ff5fb0');
+}
+function drawResult() {
+  drawBackground(); ctx.drawImage(tableCv, 0, 0); drawHand(); drawShelf();
+  const R = G.result;
+  panel(760, 40, 420, 670);
+  drawFace(850, 120, 55, G.cust, (R.stars - 2.5) / 2.5, true, false);
+  text(G.cust.name, 920, 90, 20, '#b0216e');
+  for (let i = 0; i < 5; i++) text('★', 920 + i * 34, 130, 34, i < R.stars ? '#f2b705' : '#ddd');
+  wrap('”' + R.quote + '”', 790, 200, 360, 17, '#2b1a2f');
+  let y = 290;
+  R.nails.forEach((n, i) => {
+    text(FINGER_NAMES[i], 790, y, 15, '#2b1a2f');
+    const want = n.want ? COLORS[n.want].name : 'ingen lack';
+    text(`ville: ${want}`, 910, y, 13, '#666', 'left', 'normal');
+    text(n.ok ? '✔' : '✘', 1150, y, 20, n.ok ? '#26a35a' : '#d81b2c', 'right');
+    text(n.want ? `${Math.round(n.cov * 100)}%` : '', 1115, y, 13, '#666', 'right', 'normal');
+    y += 26;
+  });
+  y += 6;
+  text(`Lack på huden: ${R.skinPct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
+  text(`Kladd på bordet: ${R.tablePct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
+  if (G.cust.brand) { text(R.brandOk ? `Rätt märke (${BRANDS[G.cust.brand].name}) ✔` : `Fel märke! Ville ha ${BRANDS[G.cust.brand].name}`, 790, y, 14, R.brandOk ? '#26a35a' : '#d81b2c'); y += 22; }
+  y += 8; ctx.fillStyle = '#e8c4d8'; ctx.fillRect(790, y, 360, 2); y += 18;
+  R.lines.forEach(l => { text(l.t, 790, y, 15, '#2b1a2f', 'left', 'normal'); text(`${l.v > 0 ? '+' : ''}${l.v} kr`, 1150, y, 15, l.v >= 0 ? '#26a35a' : '#d81b2c', 'right'); y += 22; });
+  text('Summa', 790, y + 6, 18, '#2b1a2f'); text(`${R.total} kr`, 1150, y + 6, 20, R.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+  button(G.custIdx < 4 ? 'Nästa kund →' : 'Stäng för dagen', 840, 640, 260, 52, () => {
+    if (G.custIdx < 4) { G.custIdx++; nextCustomer(); } else G.state = 'dayEnd';
+  }, '#ff5fb0');
+}
+function drawDayEnd() {
+  drawBackground();
+  panel(220, 80, 760, 590);
+  text(`Dag ${G.day} är slut!`, 600, 140, 44, '#b0216e', 'center');
+  G.results.forEach((r, i) => {
+    const y = 210 + i * 46;
+    text(`Kund ${i + 1}`, 290, y, 20, '#2b1a2f');
+    for (let s = 0; s < 5; s++) text('★', 420 + s * 30, y, 28, s < r.stars ? '#f2b705' : '#ddd');
+    text(`${r.total} kr`, 900, y, 22, r.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+  });
+  const avg = G.results.reduce((a, r) => a + r.stars, 0) / G.results.length;
+  const titles = ['Kladdmonstret', 'Färgbombaren', 'Lackslarvern', 'Pålitlig penselförare', 'Nagelkonstnär', 'NAGELKIRURG'];
+  text(`Dagens kassa: ${G.dayMoney} kr   ·   Totalt: ${G.money} kr`, 600, 470, 22, '#2b1a2f', 'center');
+  text('Din titel:', 600, 515, 18, '#7b4a6b', 'center', 'normal');
+  text(titles[Math.round(avg)], 600, 550, 36, '#b0216e', 'center');
+  button('Nästa dag (darrigare!) →', 330, 600, 300, 52, () => { G.day++; startDay(); }, '#ff5fb0');
+  button('Börja om', 650, 600, 220, 52, () => { G.state = 'title'; }, '#7b4a6b');
+}
+function drawPaint() {
+  drawBackground();
+  ctx.drawImage(tableCv, 0, 0);
+  drawHand();
+  drawShelf();
+  for (const d of G.drips) { const k = 1 - d.t / d.life * 0.4; ctx.fillStyle = COLORS[d.color].hex; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * k, d.r * 1.3 * k, 0, 0, 7); ctx.fill(); }
+  drawHUD();
+  if (G.event && G.event.type === 'nys' && G.event.t < 1.6) { text('⚠ Kunden ska nysa!', 400, 210, 26, '#d81b2c', 'center'); }
+  drawToasts();
+}
+
+// ---------------- Main loop ----------------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000); last = now;
+  update(dt);
+  G.buttons = [];
+  ctx.clearRect(0, 0, W, H);
+  if (G.state === 'title') drawTitle();
+  else if (G.state === 'intro') drawIntro();
+  else if (G.state === 'paint') drawPaint();
+  else if (G.state === 'result') drawResult();
+  else if (G.state === 'dayEnd') drawDayEnd();
+  drawBrushCursor();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

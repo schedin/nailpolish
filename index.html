@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kladdsalongen – ett kletigt nagellacksspel</title>
+<title>Sticky Fingers – a gloopy nail polish game</title>
 <style>
   html, body { margin: 0; height: 100%; background: #2b1a2f; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
@@ -15,7 +15,7 @@
 <script>
 "use strict";
 // ============================================================
-//  KLADDSALONGEN – lackera naglar med en darrig, kladdig pensel
+//  STICKY FINGERS – paint nails with a shaky, gloopy brush
 // ============================================================
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
@@ -36,62 +36,62 @@ function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.h
 
 // ---------------- Data ----------------
 const COLORS = {
-  rod:   { name: 'Röd',   hex: '#d81b2c', rgb: [216, 27, 44] },
-  rosa:  { name: 'Rosa',  hex: '#ff5fb0', rgb: [255, 95, 176] },
-  lila:  { name: 'Lila',  hex: '#8a3fc4', rgb: [138, 63, 196] },
-  bla:   { name: 'Blå',   hex: '#1f7ae0', rgb: [31, 122, 224] },
-  gron:  { name: 'Grön',  hex: '#26b85a', rgb: [38, 184, 90] },
-  svart: { name: 'Svart', hex: '#1d1a24', rgb: [29, 26, 36] },
-  guld:  { name: 'Guld',  hex: '#e2ad1c', rgb: [226, 173, 28] },
+  rod:   { name: 'Red',   hex: '#d81b2c', rgb: [216, 27, 44] },
+  rosa:  { name: 'Pink',  hex: '#ff5fb0', rgb: [255, 95, 176] },
+  lila:  { name: 'Purple',  hex: '#8a3fc4', rgb: [138, 63, 196] },
+  bla:   { name: 'Blue',   hex: '#1f7ae0', rgb: [31, 122, 224] },
+  gron:  { name: 'Green',  hex: '#26b85a', rgb: [38, 184, 90] },
+  svart: { name: 'Black', hex: '#1d1a24', rgb: [29, 26, 36] },
+  guld:  { name: 'Gold',  hex: '#e2ad1c', rgb: [226, 173, 28] },
 };
 const COLOR_KEYS = Object.keys(COLORS);
 
 const BRANDS = {
-  glamora: { name: 'Glamöra Lyx', short: 'GLAMÖRA', label: '#2a2030', text: '#f3d27a',
+  glamora: { name: 'Glamora Luxe', short: 'GLAMORA', label: '#2a2030', text: '#f3d27a',
              base: 3.5, blob: 6, thirst: 0.75, drip: 0.0025, overload: 1.0,
-             desc: 'Dyrt & följsamt. Droppar knappt.' },
-  kletolin: { name: 'Kletolin', short: 'KLETOLIN', label: '#c8f2c0', text: '#1f6b25',
+             desc: 'Pricey & smooth. Barely drips.' },
+  kletolin: { name: 'Gloopolin', short: 'GLOOPOLIN', label: '#c8f2c0', text: '#1f6b25',
              base: 5, blob: 13, thirst: 0.9, drip: 0.015, overload: 1.45,
-             desc: 'Tjockt som sirap. Kladdar överallt.' },
-  bengts:  { name: 'Budget-Bengts', short: 'BENGTS', label: '#e9e9e9', text: '#444',
+             desc: 'Thick as syrup. Goes everywhere.' },
+  bengts:  { name: "Budget Bob's", short: "BOB'S", label: '#e9e9e9', text: '#444',
              base: 4, blob: 9, thirst: 2.0, drip: 0.012, overload: 1.1,
-             desc: 'Billigt. Tar slut på en sekund.' },
+             desc: 'Cheap. Runs out in a second.' },
 };
 const BRAND_KEYS = Object.keys(BRANDS);
 
-const FINGER_NAMES = ['Tummen', 'Pekfingret', 'Långfingret', 'Ringfingret', 'Lillfingret'];
+const FINGER_NAMES = ['Thumb', 'Index finger', 'Middle finger', 'Ring finger', 'Pinky'];
 
-// nails: [tumme, pek, lång, ring, lill]   null = får INTE lackas
+// nails: [thumb, index, middle, ring, pinky]   null = must NOT be painted
 const SCRIPTED = [
-  { name: 'Birgitta, 74', skin: '#f2c9a8', hair: '#d9d9e3', hairStyle: 'knut', glasses: true,
-    text: 'Röd på alla, tack. Kletolin – som på sjuttiotalet! Och raska på, bingon börjar klockan tre.',
+  { name: 'Betty, 74', skin: '#f2c9a8', hair: '#d9d9e3', hairStyle: 'knut', glasses: true,
+    text: 'Red on all of them, dear. Gloopolin – just like in the seventies! And hurry up, bingo starts at three.',
     nails: ['rod','rod','rod','rod','rod'], brand: 'kletolin', restless: 0.7, events: { vift: 3, klia: 1 },
-    chatter: ['På min tid lackade vi med pensel från järnhandeln.', 'Har du hört att Gunnel fått ny höft?', 'Lite kladd gör ingenting, sa ingen någonsin.'] },
+    chatter: ['In my day we used a brush from the hardware store.', 'Did you hear Gertrude got a new hip?', 'A little mess never hurt anyone, said no one ever.'] },
   { name: 'Kevin, 19', skin: '#d9a47e', hair: '#2a1d14', hairStyle: 'spik',
-    text: 'Svart på allt. Men ringfingret i guld. Det är en grej, du vet. Märket skiter jag i.',
+    text: 'Black on everything. But the ring finger in gold. It is a thing, you know. Brand? Whatever.',
     nails: ['svart','svart','svart','guld','svart'], brand: null, restless: 1.0, events: { vift: 2, klia: 2 },
-    chatter: ['Asså, det här blir så fräscht.', 'Min polare Elias gjorde det här själv med tusch.', 'Bror, darrar du?'] },
+    chatter: ['Bro, this is gonna be so fresh.', 'My mate Tyler did this himself with a marker.', 'Bro, are you shaking?'] },
   { name: 'Doris, 52', skin: '#f6d6bf', hair: '#b5452e', hairStyle: 'lang',
-    text: 'Rosa! Bara Glamöra Lyx, jag får utslag av allt annat. A… a… nej, det gick över.',
+    text: 'Pink! Only Glamora Luxe, I get a rash from everything else. A… a… no, it passed.',
     nails: ['rosa','rosa','rosa','rosa','rosa'], brand: 'glamora', restless: 1.3, events: { nys: 5, vift: 1 },
-    chatter: ['Är det pollen här inne?', 'Jag tror jag är allergisk mot aceton också.', 'Snörvel.'] },
-  { name: 'Hockey-Hasse, 46', skin: '#e8b593', hair: '#6b4a2b', hairStyle: 'keps',
-    text: 'Blått. Hela vägen. Men rör INTE tummen – tummen är helig, den har vunnit SM.',
+    chatter: ['Is there pollen in here?', 'I think I am allergic to acetone too.', '*sniff*'] },
+  { name: 'Hockey Hank, 46', skin: '#e8b593', hair: '#6b4a2b', hairStyle: 'keps',
+    text: 'Blue. All the way. But do NOT touch the thumb – the thumb is sacred, it won the championship.',
     nails: [null,'bla','bla','bla','bla'], brand: null, restless: 1.4, events: { vift: 4, nys: 1, klia: 1 },
-    chatter: ['Såg du matchen igår?! DOMAREN!', 'Det här håller väl i en tackling?', 'TUMMEN. Bara så du vet.'] },
-  { name: 'Influencer-Ida, 23', skin: '#c88e66', hair: '#f0d36a', hairStyle: 'lang',
-    text: 'Hej allihopa och välkomna till min kanal! Rosa och lila varannan, tummen rosa. Glamöra, de sponsrar mig!',
+    chatter: ['Did you see the game last night?! THE REF!', 'This will survive a body check, right?', 'THE THUMB. Just so you know.'] },
+  { name: 'Influencer Isla, 23', skin: '#c88e66', hair: '#f0d36a', hairStyle: 'lang',
+    text: 'Hi everyone and welcome back to my channel! Pink and purple alternating, thumb pink. Glamora, they sponsor me!',
     nails: ['rosa','lila','rosa','lila','rosa'], brand: 'glamora', restless: 1.6, events: { selfie: 3, vift: 2 },
-    chatter: ['Glöm inte att gilla och prenumerera!', 'Kan du le mot kameran?', 'Det här är SÅ estetiskt.'] },
+    chatter: ['Do not forget to like and subscribe!', 'Can you smile for the camera?', 'This is SO aesthetic.'] },
 ];
 
-const RANDOM_NAMES = ['Göran', 'Svea', 'Ronja', 'Lennart', 'Majken', 'Dragan', 'Tova', 'Bosse', 'Agnetha', 'Nils-Erik', 'Fatima', 'Lill-Babs-fanet Ulla', 'Sixten', 'Klas-Göran'];
+const RANDOM_NAMES = ['Gary', 'Doris', 'Ronja', 'Lenny', 'Mabel', 'Dragan', 'Tova', 'Bert', 'Agnes', 'Nigel', 'Fatima', 'Superfan Ursula', 'Sid', 'Barry-John'];
 const RANDOM_LINES = [
-  'Jag vill ha det som på bilden. Nej, jag har ingen bild.',
-  'Min fru sa att jag skulle prova. Jag är ångerfull redan.',
-  'Det är till ett bröllop. Mitt eget. Om en timme.',
-  'Gör det fint, jag ska visa upp det på jobbet i kassan.',
-  'Jag har bitit på naglarna hela morgonen, hoppas det är okej.',
+  'I want it like in the picture. No, I do not have a picture.',
+  'My wife told me to try it. I already regret it.',
+  'It is for a wedding. My own. In an hour.',
+  'Make it nice, I am showing it off at the checkout at work.',
+  'I have been biting my nails all morning, hope that is okay.',
 ];
 const HAIRS = ['knut', 'spik', 'lang', 'keps', 'kort'];
 const SKINS = ['#f2c9a8', '#d9a47e', '#f6d6bf', '#e8b593', '#c88e66', '#8d5a3b', '#a86f4c'];
@@ -102,19 +102,19 @@ function randomCustomer(day) {
   const c1 = pick(COLOR_KEYS);
   let c2 = pick(COLOR_KEYS); while (c2 === c1) c2 = pick(COLOR_KEYS);
   let nails, req;
-  if (style === 'alla') { nails = Array(5).fill(c1); req = `${COLORS[c1].name} på alla naglar.`; }
-  else if (style === 'accent') { nails = Array(5).fill(c1); nails[3] = c2; req = `${COLORS[c1].name}, men ringfingret i ${COLORS[c2].name.toLowerCase()}.`; }
-  else if (style === 'varannan') { nails = [c1, c2, c1, c2, c1]; req = `${COLORS[c1].name} och ${COLORS[c2].name.toLowerCase()} varannan, tummen ${COLORS[c1].name.toLowerCase()}.`; }
-  else { nails = [null, c1, c1, c1, c1]; req = `${COLORS[c1].name} – men inte på tummen!`; }
+  if (style === 'alla') { nails = Array(5).fill(c1); req = `${COLORS[c1].name} on all nails.`; }
+  else if (style === 'accent') { nails = Array(5).fill(c1); nails[3] = c2; req = `${COLORS[c1].name}, but the ring finger in ${COLORS[c2].name.toLowerCase()}.`; }
+  else if (style === 'varannan') { nails = [c1, c2, c1, c2, c1]; req = `${COLORS[c1].name} and ${COLORS[c2].name.toLowerCase()} alternating, thumb ${COLORS[c1].name.toLowerCase()}.`; }
+  else { nails = [null, c1, c1, c1, c1]; req = `${COLORS[c1].name} – but not the thumb!`; }
   const brand = Math.random() < 0.6 ? pick(BRAND_KEYS) : null;
-  const brandTxt = brand ? ` Och det MÅSTE vara ${BRANDS[brand].name}.` : ' Märket spelar ingen roll.';
+  const brandTxt = brand ? ` And it MUST be ${BRANDS[brand].name}.` : ' Brand does not matter.';
   return {
     name: `${pick(RANDOM_NAMES)}, ${Math.floor(rand(18, 90))}`,
     skin: pick(SKINS), hair: pick(HAIRCOLORS), hairStyle: pick(HAIRS), glasses: Math.random() < 0.3,
     text: `${pick(RANDOM_LINES)} ${req}${brandTxt}`,
     nails, brand, restless: 1 + day * 0.25 + Math.random() * 0.5,
     events: { vift: 3, nys: 2, klia: 2, selfie: Math.random() < 0.3 ? 2 : 0 },
-    chatter: ['Hur länge har du hållit på med det här?', 'Oj. Okej. Mm.', 'Det kliar lite.', 'Är det meningen att det ska rinna?'],
+    chatter: ['How long have you been doing this?', 'Oh. Okay. Mm.', 'It itches a bit.', 'Is it supposed to run like that?'],
   };
 }
 
@@ -318,13 +318,13 @@ function react(info) {
   if (info.nail >= 0) {
     const want = c.nails[info.nail];
     if (want === null && !G.warned['n' + info.nail]) {
-      G.warned['n' + info.nail] = 1; G.mood -= 0.25; say(info.nail === 0 ? 'TUMMEN!!! Jag sa INTE tummen!' : `Inte ${FINGER_NAMES[info.nail].toLowerCase()}!`); sfx.boo();
+      G.warned['n' + info.nail] = 1; G.mood -= 0.25; say(info.nail === 0 ? 'THE THUMB!!! I said NOT the thumb!' : `Not my ${FINGER_NAMES[info.nail].toLowerCase()}!`); sfx.boo();
     } else if (want && brush.color !== want && !G.warned['w' + info.nail]) {
-      G.warned['w' + info.nail] = 1; G.mood -= 0.15; say(`Öh… ${COLORS[brush.color].name.toLowerCase()}? Jag bad om ${COLORS[want].name.toLowerCase()}!`);
+      G.warned['w' + info.nail] = 1; G.mood -= 0.15; say(`Uh… ${COLORS[brush.color].name.toLowerCase()}? I asked for ${COLORS[want].name.toLowerCase()}!`);
     }
   } else if (info.onHand) {
     G.liveMess += 1;
-    if (G.liveMess % 25 === 0) { G.mood -= 0.08; say(pick(['Hallå! Det där är min HUD!', 'Aj, det kittlas!', 'Ska knogarna också vara lackade?', 'Oj oj oj oj…', 'Du vet att nageln är den hårda biten, va?'])); }
+    if (G.liveMess % 25 === 0) { G.mood -= 0.08; say(pick(['Hey! That is my SKIN!', 'Ow, that tickles!', 'Are the knuckles getting polish too?', 'Oh dear oh dear…', 'You know the nail is the hard bit, right?'])); }
   } else {
     G.liveMess += 0.3;
   }
@@ -343,7 +343,7 @@ cv.addEventListener('pointerdown', e => {
   if (G.state !== 'paint') return;
   for (const bt of G.bottles) {
     if (p.x > bt.x - bt.w / 2 - 6 && p.x < bt.x + bt.w / 2 + 6 && p.y > bt.y - bt.h / 2 - 20 && p.y < bt.y + bt.h / 2 + 6) {
-      if (bt.tipped) { bt.tipped = false; bt.wob = 1; sfx.knock(); toast('Du ställde upp flaskan igen. Lite kladdig nu.'); }
+      if (bt.tipped) { bt.tipped = false; bt.wob = 1; sfx.knock(); toast('You stood the bottle back up. Bit sticky now.'); }
       else { brush.color = bt.color; brush.brand = bt.brand; brush.load = BRANDS[bt.brand].overload; bt.wob = 0.6; sfx.dip(); G.tool = 'brush'; }
       mouse.painting = false; return;
     }
@@ -367,10 +367,10 @@ function startEvent() {
   if (!pool.length) return;
   const type = pick(pool);
   G.event = { type, t: 0 };
-  if (type === 'nys') say('A… a… aaa…', 1.7);
+  if (type === 'nys') say('Ah… ah… aaah…', 1.7);
   if (type === 'vift') say(pick(G.cust.chatter), 3);
-  if (type === 'klia') say('Vänta, måste bara klia mig på näsan.', 2.5);
-  if (type === 'selfie') say('Vänta, ska bara ta en selfie! Säg nagellack!', 2.5);
+  if (type === 'klia') say('Hold on, I just need to scratch my nose.', 2.5);
+  if (type === 'selfie') say('Wait, just taking a selfie! Say nail polish!', 2.5);
 }
 function updateEvent(dt) {
   const h = G.hand;
@@ -378,7 +378,7 @@ function updateEvent(dt) {
   const e = G.event; e.t += dt;
   if (e.type === 'nys') {
     h.tx = Math.sin(G.t * 30) * 2; h.ty = 0; h.rate = 10;
-    if (e.t > 1.6 && !e.done) { e.done = true; sfx.sneeze(); say('ATJOOOO!!', 1.5); h.ox += rand(-90, 90); h.oy += rand(-70, 60);
+    if (e.t > 1.6 && !e.done) { e.done = true; sfx.sneeze(); say('AAAH-CHOOOO!!', 1.5); h.ox += rand(-90, 90); h.oy += rand(-70, 60);
       // a sneeze while painting = guaranteed blob
       if (mouse.painting && brush.color && brush.load > 0.1) splat(brush.x, brush.y, 10, brush.color); }
     if (e.t > 2.6) end();
@@ -418,7 +418,7 @@ function update(dt) {
   G.focus = steady ? Math.max(0, G.focus - dt * 0.4) : Math.min(1, G.focus + dt * 0.12);
   G.timeLeft -= dt; G.reactCd -= dt;
   if (G.speechT > 0) G.speechT -= dt;
-  if (G.timeLeft <= 0) { G.timeLeft = 0; toast('Tiden är ute!', '#ffd25e'); finishCustomer(); return; }
+  if (G.timeLeft <= 0) { G.timeLeft = 0; toast('Time is up!', '#ffd25e'); finishCustomer(); return; }
   updateEvent(dt);
   const h = G.hand; const k = 1 - Math.exp(-h.rate * dt);
   h.ox += (h.tx - h.ox) * k; h.oy += (h.ty - h.oy) * k;
@@ -428,7 +428,7 @@ function update(dt) {
     if (!bt.tipped && brush.speed > 2200 && Math.abs(brush.x - bt.x) < bt.w / 2 + 4 && Math.abs(brush.y - bt.y) < bt.h / 2 + 4) {
       bt.tipped = true; bt.dir = brush.vx >= 0 ? 1 : -1; sfx.knock();
       G.spills.push({ x: bt.x + bt.dir * 40, y: bt.y + bt.h / 2 - 10, color: bt.color, t: 0 });
-      toast(`KRASCH! Du välte ${BRANDS[bt.brand].name} ${COLORS[bt.color].name.toLowerCase()}!`, '#ff8a8a');
+      toast(`CRASH! You knocked over ${BRANDS[bt.brand].name} ${COLORS[bt.color].name.toLowerCase()}!`, '#ff8a8a');
       G.mood -= 0.05;
     }
   }
@@ -441,7 +441,7 @@ function update(dt) {
     if (G.tool === 'aceton') {
       const d = Math.hypot(brush.x - brush.px, brush.y - brush.py), steps = Math.max(1, Math.ceil(d / 4));
       for (let i = 1; i <= steps; i++) erase(brush.px + (brush.x - brush.px) * i / steps, brush.py + (brush.y - brush.py) * i / steps, 13);
-      if (Math.random() < dt * 0.6) say(pick(['Det luktar som en bensinmack här.', 'Usch, aceton!', 'Det svider lite…']));
+      if (Math.random() < dt * 0.6) say(pick(['Smells like a gas station in here.', 'Ugh, acetone!', 'That stings a little…']));
     } else if (brush.color && brush.load > 0.02) {
       const B = BRANDS[brush.brand];
       const d = Math.hypot(brush.x - brush.px, brush.y - brush.py);
@@ -456,7 +456,7 @@ function update(dt) {
       brush.load = Math.max(0, brush.load - (d * 0.0016 + dt * 0.05) * B.thirst);
       if (Math.random() < dt * 4) sfx.squish();
     } else if (!G.warned.empty && G.speechT <= 0) {
-      G.warned.empty = 1; toast('Penseln är torr – doppa i en flaska!', '#ffd25e');
+      G.warned.empty = 1; toast('The brush is dry – dip it in a bottle!', '#ffd25e');
     }
   }
   // drips
@@ -469,7 +469,7 @@ function update(dt) {
   }
   for (const d of G.drips) {
     d.t += dt; d.vy += 900 * dt; d.y += d.vy * dt;
-    if (d.t > d.life) { d.dead = true; splat(d.x, d.y, d.r, d.color); sfx.splat(); const info = localInfo(d.x - HAND_BASE.x - G.hand.ox, d.y - HAND_BASE.y - G.hand.oy); if (info.onHand && info.nail < 0) { G.liveMess += 6; if (G.reactCd <= 0) say(pick(['Det DROPPADE på mig!', 'Klafs. Tack så mycket.', 'Var det där med flit?'])); } }
+    if (d.t > d.life) { d.dead = true; splat(d.x, d.y, d.r, d.color); sfx.splat(); const info = localInfo(d.x - HAND_BASE.x - G.hand.ox, d.y - HAND_BASE.y - G.hand.oy); if (info.onHand && info.nail < 0) { G.liveMess += 6; if (G.reactCd <= 0) say(pick(['It DRIPPED on me!', 'Splat. Thanks a lot.', 'Was that on purpose?'])); } }
   }
   G.drips = G.drips.filter(d => !d.dead);
   G.mood = clamp(G.mood + dt * 0.01, -1, 1);
@@ -517,23 +517,23 @@ function evaluate() {
   if (!brandOk) pay = Math.round(pay * 0.6 / 10) * 10;
   const tip = stars >= 4 ? (stars - 3) * 60 : 0;
   const lines = [];
-  lines.push({ t: `Lackarbete (${Math.round(avg * 100)} %)`, v: pay });
-  if (tip) lines.push({ t: 'Dricks!', v: tip });
-  if (skinPct > 12) lines.push({ t: 'Kemtvätt av fingrar', v: -80 });
-  if (tablePct > 4) lines.push({ t: 'Sanering av arbetsbänken', v: -50 });
+  lines.push({ t: `Polish job (${Math.round(avg * 100)} %)`, v: pay });
+  if (tip) lines.push({ t: 'Tip!', v: tip });
+  if (skinPct > 12) lines.push({ t: 'Dry cleaning of fingers', v: -80 });
+  if (tablePct > 4) lines.push({ t: 'Workbench decontamination', v: -50 });
   const spilled = G.bottles.filter(b => b.tipped).length;
-  if (spilled) lines.push({ t: `Vältade flaskor ×${spilled}`, v: -25 * spilled });
+  if (spilled) lines.push({ t: `Knocked-over bottles ×${spilled}`, v: -25 * spilled });
   const total = lines.reduce((a, l) => a + l.v, 0);
   const quotes = [
-    ['Det här är en brottsplats. Jag ringer polisen.', 'Mina händer ser ut som en smörgåstårta.'],
-    ['Jag ska säga till alla att jag ramlade i en färghink.', 'Hade min treåring hjälpt dig?'],
-    ['Mja. På håll. I mörker. Kanske.', 'Det är… konstnärligt, får man säga.'],
-    ['Inte illa! Lite kladd här och där bara.', 'Godkänt. Jag tvättar bort resten hemma.'],
-    ['Wow, snyggt! Jag kommer tillbaka!', 'Precis vad jag ville ha!'],
-    ['MÄSTERVERK! Jag ska rama in mina händer!', 'Du är en nagelkirurg i världsklass!'],
+    ['This is a crime scene. I am calling the police.', 'My hands look like a crime against cake decorating.'],
+    ['I will tell everyone I fell into a paint bucket.', 'Did my three-year-old help you?'],
+    ['Meh. From a distance. In the dark. Maybe.', 'It is… artistic, I suppose.'],
+    ['Not bad! Just a bit of mess here and there.', 'Acceptable. I will scrub the rest off at home.'],
+    ['Wow, gorgeous! I will be back!', 'Exactly what I wanted!'],
+    ['MASTERPIECE! I am framing my hands!', 'You are a world-class nail surgeon!'],
   ];
   let quote = pick(quotes[stars]);
-  if (!brandOk && G.cust.brand) quote = `Det där var ju inte ${BRANDS[G.cust.brand].name}! ` + quote;
+  if (!brandOk && G.cust.brand) quote = `That was NOT ${BRANDS[G.cust.brand].name}! ` + quote;
   return { nails, skinPct, tablePct, brandOk, stars, lines, total, quote };
 }
 function finishCustomer() {
@@ -683,7 +683,7 @@ function drawBackground() {
   ctx.fillStyle = '#7b4a6b'; rr(ctx, 785, 120, 395, 520, 20); ctx.fill();
   ctx.fillStyle = '#9a6086'; rr(ctx, 795, 130, 375, 500, 16); ctx.fill();
   for (let i = 0; i < 4; i++) { ctx.fillStyle = '#5e3552'; ctx.fillRect(800, 256 + i * 118, 365, 8); }
-  text('LACKHYLLAN', 982, 150, 18, '#ffe3f1', 'center');
+  text('POLISH SHELF', 982, 150, 18, '#ffe3f1', 'center');
 }
 function drawHand() {
   const hx = HAND_BASE.x + G.hand.ox, hy = HAND_BASE.y + G.hand.oy;
@@ -703,7 +703,7 @@ function drawShelf() {
     if (hover) {
       ctx.fillStyle = 'rgba(43,26,47,.9)'; rr(ctx, b.x - 80, b.y - 82, 160, 36, 8); ctx.fill();
       text(`${BRANDS[b.brand].name} – ${COLORS[b.color].name}`, b.x, b.y - 71, 13, '#fff', 'center');
-      text(b.tipped ? 'Klicka för att ställa upp' : BRANDS[b.brand].desc, b.x, b.y - 56, 10, '#ffc2e0', 'center', 'normal');
+      text(b.tipped ? 'Click to stand it up' : BRANDS[b.brand].desc, b.x, b.y - 56, 10, '#ffc2e0', 'center', 'normal');
     }
   }
 }
@@ -718,31 +718,31 @@ function drawHUD() {
   text(c.name, 148, 34, 17, '#b0216e');
   if (G.speechT > 0) wrap('”' + G.speech + '”', 148, 62, 600, 19, '#2b1a2f');
   else {
-    text('Önskemål:', 148, 64, 15, '#555');
+    text('Wants:', 148, 64, 15, '#555');
     drawNailPlan(240, 50, c.nails, 20);
-    text('T  P  L  R  L', 240, 98, 12, '#999', 'left', 'normal');
-    text(c.brand ? `Märke: ${BRANDS[c.brand].name}` : 'Märke: valfritt', 410, 64, 17, '#2b1a2f');
-    text('(håll muspekaren på flaskor för info)', 410, 90, 12, '#888', 'left', 'normal');
+    text('T  I  M  R  P', 240, 98, 12, '#999', 'left', 'normal');
+    text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', 410, 64, 17, '#2b1a2f');
+    text('(hover over bottles for info)', 410, 90, 12, '#888', 'left', 'normal');
   }
   // right HUD
   ctx.fillStyle = 'rgba(43,26,47,.85)'; rr(ctx, 785, 14, 395, 96, 16); ctx.fill();
-  text(`Dag ${G.day} · Kund ${G.custIdx + 1}/5`, 805, 38, 17, '#ffc2e0');
-  text(`${G.money} kr`, 1160, 38, 24, '#ffe08a', 'right');
+  text(`Day ${G.day} · Client ${G.custIdx + 1}/5`, 805, 38, 17, '#ffc2e0');
+  text(`$${G.money}`, 1160, 38, 24, '#ffe08a', 'right');
   const tl = Math.ceil(G.timeLeft);
   text(`⏱ ${tl} s`, 805, 72, 24, tl <= 10 ? '#ff6b6b' : '#fff');
   // focus meter
-  text('Lugn (mellanslag)', 930, 64, 12, '#ccc', 'left', 'normal');
+  text('Calm (space bar)', 930, 64, 12, '#ccc', 'left', 'normal');
   ctx.fillStyle = '#4a3050'; rr(ctx, 930, 76, 230, 14, 7); ctx.fill();
   ctx.fillStyle = G.focus > 0.2 ? '#7fe0c0' : '#ff8a8a'; rr(ctx, 930, 76, Math.max(14, 230 * G.focus), 14, 7); ctx.fill();
   // paint load
   if (brush.color) {
-    text(`I penseln: ${BRANDS[brush.brand].name} ${COLORS[brush.color].name.toLowerCase()}`, 800, 660, 14, '#2b1a2f');
+    text(`On brush: ${BRANDS[brush.brand].name} ${COLORS[brush.color].name.toLowerCase()}`, 800, 660, 14, '#2b1a2f');
     ctx.fillStyle = '#e8c4d8'; rr(ctx, 800, 674, 160, 10, 5); ctx.fill();
     ctx.fillStyle = COLORS[brush.color].hex; rr(ctx, 800, 674, Math.max(10, 160 * Math.min(1, brush.load)), 10, 5); ctx.fill();
-  } else text('Klicka på en flaska för att doppa penseln', 800, 668, 13, '#2b1a2f');
-  button('🖌 Pensel', 785, 692, 125, 46, () => G.tool = 'brush', '#b0216e', G.tool === 'brush');
-  button('🧴 Aceton', 918, 692, 125, 46, () => G.tool = 'aceton', '#3d7fb8', G.tool === 'aceton');
-  button('Klar!', 1051, 692, 129, 46, finishCustomer, '#26a35a');
+  } else text('Click a bottle to dip the brush', 800, 668, 13, '#2b1a2f');
+  button('🖌 Brush', 785, 692, 125, 46, () => G.tool = 'brush', '#b0216e', G.tool === 'brush');
+  button('🧴 Acetone', 918, 692, 125, 46, () => G.tool = 'aceton', '#3d7fb8', G.tool === 'aceton');
+  button('Done!', 1051, 692, 129, 46, finishCustomer, '#26a35a');
 }
 function drawToasts() {
   G.toasts.forEach((t, i) => {
@@ -765,35 +765,35 @@ function drawTitle() {
   BRAND_KEYS.forEach((b, i) => COLOR_KEYS.slice(0, 4).forEach((c, j) => drawBottle(860 + j * 80, 220 + i * 125, COLOR_KEYS[(i * 2 + j) % 7], b, 0.9, false, 1, 0.3 * Math.sin(G.t * 2 + i + j) ** 8)));
   panel(80, 90, 650, 560);
   ctx.save(); ctx.translate(405, 175); ctx.rotate(-0.04 + Math.sin(G.t * 2) * 0.02);
-  text('KLADDSALONGEN', 0, 0, 64, '#b0216e', 'center'); ctx.restore();
-  text('– en kletig nagelsalong –', 405, 232, 22, '#7b4a6b', 'center');
+  text('STICKY FINGERS', 0, 0, 64, '#b0216e', 'center'); ctx.restore();
+  text('– a gloopy nail salon –', 405, 232, 22, '#7b4a6b', 'center');
   const lines = [
-    '💅 Kunder kommer in med bestämda önskemål.',
-    '🖱  Klicka på en flaska för att doppa penseln.',
-    '🖌  Håll inne musknappen för att lacka naglarna.',
-    '🤲 Din hand darrar. Penseln släpar efter. Det droppar.',
-    '🫁 Håll MELLANSLAG för att andas lugnt (kostar fokus).',
-    '🧴 Aceton (tangent 2) tar bort kladd – och lack.',
-    '🤧 Kunderna nyser, viftar och tar selfies. Var beredd!',
-    '🏷  Fel märke = sur kund. Välta flaskor = dyrt.',
+    '💅 Clients come in with very specific demands.',
+    '🖱  Click a bottle to dip your brush.',
+    '🖌  Hold the mouse button to paint the nails.',
+    '🤲 Your hand shakes. The brush lags. It drips.',
+    '🫁 Hold SPACE to breathe calmly (uses focus).',
+    '🧴 Acetone (key 2) removes mess – and polish.',
+    '🤧 Clients sneeze, gesture and take selfies. Be ready!',
+    '🏷  Wrong brand = angry client. Knocked bottles = $$$.',
   ];
   lines.forEach((l, i) => text(l, 120, 285 + i * 34, 18, '#2b1a2f', 'left', 'normal'));
-  button('Öppna salongen!', 255, 570, 300, 60, () => { G.day = 1; G.money = 0; startDay(); }, '#ff5fb0');
+  button('Open the salon!', 255, 570, 300, 60, () => { G.day = 1; G.money = 0; startDay(); }, '#ff5fb0');
 }
 function drawIntro() {
   drawBackground(); drawHand(); drawShelf();
   panel(150, 100, 620, 470);
   const c = G.cust;
   drawFace(260, 220, 75, c, 0.5, true, false);
-  text('Ny kund!', 360, 150, 20, '#7b4a6b');
+  text('New client!', 360, 150, 20, '#7b4a6b');
   text(c.name, 360, 182, 32, '#b0216e');
   wrap('”' + c.text + '”', 360, 225, 380, 18, '#2b1a2f');
-  text('Önskemål per nagel:', 190, 352, 18, '#2b1a2f');
+  text('Wanted per nail:', 190, 352, 18, '#2b1a2f');
   drawNailPlan(190, 372, c.nails, 34);
   FINGER_NAMES.forEach((f, i) => text(f.slice(0, 4) + '.', 190 + i * 42 + 17, 427, 11, '#666', 'center', 'normal'));
-  text(c.brand ? `Märke: ${BRANDS[c.brand].name}` : 'Märke: valfritt', 420, 392, 22, '#2b1a2f');
+  text(c.brand ? `Brand: ${BRANDS[c.brand].name}` : 'Brand: any', 420, 392, 22, '#2b1a2f');
   if (c.brand) text(BRANDS[c.brand].desc, 420, 420, 15, '#7b4a6b', 'left', 'normal');
-  button('Sätt igång!', 330, 480, 260, 56, () => { G.state = 'paint'; G.usedBrands = new Set(); scheduleEvent(); say(c.text.split('.')[0] + '.', 2.5); }, '#ff5fb0');
+  button('Get to work!', 330, 480, 260, 56, () => { G.state = 'paint'; G.usedBrands = new Set(); scheduleEvent(); say(c.text.split('.')[0] + '.', 2.5); }, '#ff5fb0');
 }
 function drawResult() {
   drawBackground(); ctx.drawImage(tableCv, 0, 0); drawHand(); drawShelf();
@@ -806,40 +806,40 @@ function drawResult() {
   let y = 290;
   R.nails.forEach((n, i) => {
     text(FINGER_NAMES[i], 790, y, 15, '#2b1a2f');
-    const want = n.want ? COLORS[n.want].name : 'ingen lack';
-    text(`ville: ${want}`, 910, y, 13, '#666', 'left', 'normal');
+    const want = n.want ? COLORS[n.want].name : 'no polish';
+    text(`wanted: ${want}`, 910, y, 13, '#666', 'left', 'normal');
     text(n.ok ? '✔' : '✘', 1150, y, 20, n.ok ? '#26a35a' : '#d81b2c', 'right');
     text(n.want ? `${Math.round(n.cov * 100)}%` : '', 1115, y, 13, '#666', 'right', 'normal');
     y += 26;
   });
   y += 6;
-  text(`Lack på huden: ${R.skinPct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
-  text(`Kladd på bordet: ${R.tablePct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
-  if (G.cust.brand) { text(R.brandOk ? `Rätt märke (${BRANDS[G.cust.brand].name}) ✔` : `Fel märke! Ville ha ${BRANDS[G.cust.brand].name}`, 790, y, 14, R.brandOk ? '#26a35a' : '#d81b2c'); y += 22; }
+  text(`Polish on skin: ${R.skinPct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
+  text(`Mess on table: ${R.tablePct.toFixed(1)} %`, 790, y, 14, '#7b4a6b', 'left', 'normal'); y += 22;
+  if (G.cust.brand) { text(R.brandOk ? `Right brand (${BRANDS[G.cust.brand].name}) ✔` : `Wrong brand! Wanted ${BRANDS[G.cust.brand].name}`, 790, y, 14, R.brandOk ? '#26a35a' : '#d81b2c'); y += 22; }
   y += 8; ctx.fillStyle = '#e8c4d8'; ctx.fillRect(790, y, 360, 2); y += 18;
-  R.lines.forEach(l => { text(l.t, 790, y, 15, '#2b1a2f', 'left', 'normal'); text(`${l.v > 0 ? '+' : ''}${l.v} kr`, 1150, y, 15, l.v >= 0 ? '#26a35a' : '#d81b2c', 'right'); y += 22; });
-  text('Summa', 790, y + 6, 18, '#2b1a2f'); text(`${R.total} kr`, 1150, y + 6, 20, R.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
-  button(G.custIdx < 4 ? 'Nästa kund →' : 'Stäng för dagen', 840, 640, 260, 52, () => {
+  R.lines.forEach(l => { text(l.t, 790, y, 15, '#2b1a2f', 'left', 'normal'); text(`${l.v < 0 ? '−' : '+'}$${Math.abs(l.v)}`, 1150, y, 15, l.v >= 0 ? '#26a35a' : '#d81b2c', 'right'); y += 22; });
+  text('Total', 790, y + 6, 18, '#2b1a2f'); text(`${R.total < 0 ? '−' : ''}$${Math.abs(R.total)}`, 1150, y + 6, 20, R.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+  button(G.custIdx < 4 ? 'Next client →' : 'Close for the day', 840, 640, 260, 52, () => {
     if (G.custIdx < 4) { G.custIdx++; nextCustomer(); } else G.state = 'dayEnd';
   }, '#ff5fb0');
 }
 function drawDayEnd() {
   drawBackground();
   panel(220, 80, 760, 590);
-  text(`Dag ${G.day} är slut!`, 600, 140, 44, '#b0216e', 'center');
+  text(`Day ${G.day} is over!`, 600, 140, 44, '#b0216e', 'center');
   G.results.forEach((r, i) => {
     const y = 210 + i * 46;
-    text(`Kund ${i + 1}`, 290, y, 20, '#2b1a2f');
+    text(`Client ${i + 1}`, 290, y, 20, '#2b1a2f');
     for (let s = 0; s < 5; s++) text('★', 420 + s * 30, y, 28, s < r.stars ? '#f2b705' : '#ddd');
-    text(`${r.total} kr`, 900, y, 22, r.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
+    text(`${r.total < 0 ? '−' : ''}$${Math.abs(r.total)}`, 900, y, 22, r.total >= 0 ? '#26a35a' : '#d81b2c', 'right');
   });
   const avg = G.results.reduce((a, r) => a + r.stars, 0) / G.results.length;
-  const titles = ['Kladdmonstret', 'Färgbombaren', 'Lackslarvern', 'Pålitlig penselförare', 'Nagelkonstnär', 'NAGELKIRURG'];
-  text(`Dagens kassa: ${G.dayMoney} kr   ·   Totalt: ${G.money} kr`, 600, 470, 22, '#2b1a2f', 'center');
-  text('Din titel:', 600, 515, 18, '#7b4a6b', 'center', 'normal');
+  const titles = ['The Goo Monster', 'Paint Bomber', 'Polish Slob', 'Reliable Brush Wielder', 'Nail Artist', 'NAIL SURGEON'];
+  text(`Today: $${G.dayMoney}   ·   Total: $${G.money}`, 600, 470, 22, '#2b1a2f', 'center');
+  text('Your title:', 600, 515, 18, '#7b4a6b', 'center', 'normal');
   text(titles[Math.round(avg)], 600, 550, 36, '#b0216e', 'center');
-  button('Nästa dag (darrigare!) →', 330, 600, 300, 52, () => { G.day++; startDay(); }, '#ff5fb0');
-  button('Börja om', 650, 600, 220, 52, () => { G.state = 'title'; }, '#7b4a6b');
+  button('Next day (shakier!) →', 330, 600, 300, 52, () => { G.day++; startDay(); }, '#ff5fb0');
+  button('Start over', 650, 600, 220, 52, () => { G.state = 'title'; }, '#7b4a6b');
 }
 function drawPaint() {
   drawBackground();
@@ -848,7 +848,7 @@ function drawPaint() {
   drawShelf();
   for (const d of G.drips) { const k = 1 - d.t / d.life * 0.4; ctx.fillStyle = COLORS[d.color].hex; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * k, d.r * 1.3 * k, 0, 0, 7); ctx.fill(); }
   drawHUD();
-  if (G.event && G.event.type === 'nys' && G.event.t < 1.6) { text('⚠ Kunden ska nysa!', 400, 210, 26, '#d81b2c', 'center'); }
+  if (G.event && G.event.type === 'nys' && G.event.t < 1.6) { text('⚠ Sneeze incoming!', 400, 210, 26, '#d81b2c', 'center'); }
   drawToasts();
 }
 

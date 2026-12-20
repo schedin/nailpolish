@@ -1,28 +1,28 @@
-# Kladdsalongen 💅
+# Sticky Fingers 💅
 
-Ett humoristiskt och kladdigt nagellacksspel i webbläsaren – tänk *Surgeon Simulator*, fast på nagelsalong.
+A silly, gloopy nail polish game for the browser – think *Surgeon Simulator*, but in a nail salon.
 
-Kunder kommer in med bestämda önskemål (färg per nagel, ibland ett visst märke). Du har en darrig hand,
-en pensel som släpar efter och lack som droppar. Kunderna nyser, viftar med händerna och tar selfies mitt i allt.
+Clients come in with very specific demands (a colour per nail, sometimes a particular brand). You have a shaky hand,
+a brush that lags behind and polish that drips. Clients sneeze, wave their hands around and take selfies mid-job.
 
-## Spela
+## Play
 
-Öppna `index.html` i en webbläsare – inga beroenden.
+Open `index.html` in a browser – no dependencies.
 
-## Kontroller
+## Controls
 
-- **Klicka på en flaska** – doppa penseln (märket påverkar hur kladdigt det blir)
-- **Håll musknappen** – lacka
-- **Mellanslag** – andas lugnt, stadigare hand (kostar fokus)
-- **1 / 2** – pensel / aceton (aceton tar bort både kladd och lack)
-- **Klar!** – lämna över till kunden och få betalt (eller inte)
+- **Click a bottle** – dip the brush (the brand affects how messy it gets)
+- **Hold the mouse button** – paint
+- **Space** – breathe calmly for a steadier hand (uses focus)
+- **1 / 2** – brush / acetone (acetone removes mess *and* polish)
+- **Done!** – hand the client back and get paid (or not)
 
-## Märken
+## Brands
 
-| Märke | Egenskap |
+| Brand | Trait |
 |---|---|
-| Glamöra Lyx | Dyrt och följsamt, droppar knappt |
-| Kletolin | Tjockt som sirap, kladdar överallt |
-| Budget-Bengts | Billigt, tar slut på en sekund |
+| Glamora Luxe | Pricey and smooth, barely drips |
+| Gloopolin | Thick as syrup, goes everywhere |
+| Budget Bob's | Cheap, runs out in a second |
 
-Rör man penseln för snabbt över hyllan välter flaskorna. Det kostar.
+Move the brush too fast across the shelf and you will knock bottles over. That costs you.
